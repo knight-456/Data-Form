@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { Users, UserPlus, Shield, Mail, Check, X, Search, Lock } from "lucide-react";
-import { initialUsers, IUser, TUserRole } from "@repo/db";
+import { initialUsers } from "@repo/db/seed";
+import type { IUser, TUserRole } from "@repo/db/schema";
 
 export default function TeamPage() {
   const [users, setUsers] = useState<IUser[]>(initialUsers);

@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from "react-native";
 import { askBtlAi } from "@repo/ai";
-import { initialTasks } from "@repo/db";
+import { initialTasks } from "@repo/db/seed";
 
 export default function BtlMobileApp() {
   const [aiStatus, setAiStatus] = React.useState("BTL AI Engine Ready");

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Bell, Activity, CheckCircle2, FileText, CheckSquare, HardDrive, ShieldCheck } from "lucide-react";
-import { initialActivityLogs } from "@repo/db";
+import { initialActivityLogs } from "@repo/db/seed";
 
 export default function NotificationsPage() {
   const [logs, setLogs] = useState(initialActivityLogs);
