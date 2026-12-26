@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { ArrowDownRight, Check, Copy, FileText, Mail, MapPin } from "lucide-react";
-import { highlights, profile } from "../data";
+import { highlights, nowNote, profile } from "../data";
 
 export function HeroSection({
   onOpenChat,
@@ -170,6 +170,21 @@ export function HeroSection({
             </span>
           </div>
         ))}
+      </div>
+
+      {/* Compact Human "Now" Note */}
+      <div className="mt-7 pt-6 border-t border-border/70 flex flex-col sm:flex-row sm:items-baseline gap-2 sm:gap-6">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="portfolio-mono text-[11px] uppercase tracking-[0.14em] text-brand font-medium">
+            Now
+          </span>
+          <span className="portfolio-mono text-[11px] text-muted-foreground">
+            · {nowNote.updated}
+          </span>
+        </div>
+        <p className="text-[14px] leading-[1.65] text-muted-foreground max-w-2xl">
+          {nowNote.text}
+        </p>
       </div>
     </section>
   );

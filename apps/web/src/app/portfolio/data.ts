@@ -34,6 +34,11 @@ export const highlights = [
   { value: "Dehradun", label: "India · Open to remote roles" },
 ];
 
+export const nowNote = {
+  updated: "Dec 2026",
+  text: "Currently refining rbac-manager and create-devblueprint, digging into React Native's New Architecture, and writing practical notes on background location tracking. Open to senior frontend and mobile roles.",
+};
+
 export const howIWork = [
   {
     title: "Built for real-world devices",

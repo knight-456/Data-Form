@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
   Check,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
@@ -13,6 +14,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import type { TNpmPackage } from "@/app/api/npm/route";
@@ -20,6 +22,7 @@ import { profile } from "../data";
 import { newsreader } from "../fonts";
 import { SectionHeading } from "./section-heading";
 import { MarkdownRenderer } from "./markdown-renderer";
+import { hasPackagePlayground, PackagePlayground } from "./package-playground";
 
 type TNpmApiResponse = {
   success: boolean;
@@ -71,6 +74,11 @@ export function PackagesSection() {
   const [pkgManager, setPkgManager] = useState<TPackageManager>("npm");
   const [copiedPkg, setCopiedPkg] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [openPlaygrounds, setOpenPlaygrounds] = useState<Record<string, boolean>>({});
+
+  const togglePlayground = (name: string) => {
+    setOpenPlaygrounds((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
 
   // README Modal state
   const [activePkg, setActivePkg] = useState<TNpmPackage | null>(null);
@@ -359,6 +367,50 @@ export function PackagesSection() {
                       )}
                     </span>
                   </button>
+
+                  {/* Optional Interactive Playground for matching real packages */}
+                  {hasPackagePlayground(pkg.name) && (
+                    <div className="mt-3">
+                      <button
+                        type="button"
+                        onClick={() => togglePlayground(pkg.name)}
+                        aria-expanded={Boolean(openPlaygrounds[pkg.name])}
+                        className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline underline-offset-4"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>
+                          {openPlaygrounds[pkg.name]
+                            ? "Hide interactive demo"
+                            : "Try interactive demo"}
+                        </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                            openPlaygrounds[pkg.name] ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {openPlaygrounds[pkg.name] && (
+                          <motion.div
+                            key={`${pkg.name}-playground`}
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="pt-3">
+                              <PackagePlayground
+                                packageName={pkg.name}
+                                pkgManager={pkgManager}
+                              />
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  )}
                 </div>
 
                 {/* Footer Metadata & README Trigger */}
