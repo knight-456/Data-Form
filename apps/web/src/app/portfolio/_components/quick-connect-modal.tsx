@@ -2,159 +2,233 @@
 
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X, Mail, Phone, Calendar, Check, Send, Sparkles } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Copy, Mail, Phone, Send, X } from "lucide-react";
 import { profile } from "../data";
+import { newsreader } from "../fonts";
 
 type TQuickConnectModalProps = {
   isOpen: boolean;
   onClose: () => void;
 };
 
-const roleOptions = [
-  "Senior Frontend Engineer (React/Next)",
-  "Senior React Native Mobile Developer",
-  "Full Stack / Lead Developer",
-  "Mobile Architecture Audit",
+const topicOptions = [
+  "Senior Frontend Engineer role",
+  "Senior React Native role",
+  "Full-stack / Tech Lead role",
+  "Just saying hi",
 ];
 
 export function QuickConnectModal({ isOpen, onClose }: TQuickConnectModalProps) {
   const [mounted, setMounted] = useState(false);
-  const [selectedRole, setSelectedRole] = useState(roleOptions[0]);
+  const [selectedTopic, setSelectedTopic] = useState(topicOptions[0]);
+  const [senderName, setSenderName] = useState("");
+  const [note, setNote] = useState("");
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const [copiedPhone, setCopiedPhone] = useState(false);
+  const [copiedDraft, setCopiedDraft] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
+    if (!isOpen) {
       document.body.style.overflow = "";
+      return;
     }
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
-  if (!isOpen || !mounted) return null;
+  if (!mounted) return null;
 
-  const copyEmail = () => {
+  const trimmedName = senderName.trim();
+  const trimmedNote = note.trim();
+  const messageBody = trimmedNote
+    ? `${trimmedNote}${trimmedName && !trimmedNote.toLowerCase().includes(trimmedName.toLowerCase()) ? `\n\nBest,\n${trimmedName}` : ""}`
+    : `Hi Jashwant,\n\nI came across your site and wanted to reach out about: ${selectedTopic}.\n\nBest,${
+        trimmedName ? `\n${trimmedName}` : ""
+      }`;
+
+  const mailToUrl = `mailto:${profile.email}?subject=${encodeURIComponent(
+    selectedTopic
+  )}&body=${encodeURIComponent(messageBody)}`;
+
+  const handleCopyEmail = () => {
     navigator.clipboard.writeText(profile.email);
     setCopiedEmail(true);
     setTimeout(() => setCopiedEmail(false), 2000);
   };
 
-  const copyPhone = () => {
-    navigator.clipboard.writeText(profile.phone);
-    setCopiedPhone(true);
-    setTimeout(() => setCopiedPhone(false), 2000);
+  const handleCopyDraft = () => {
+    navigator.clipboard.writeText(`Subject: ${selectedTopic}\n\n${messageBody}`);
+    setCopiedDraft(true);
+    setTimeout(() => setCopiedDraft(false), 2000);
   };
 
-  const mailToUrl = `mailto:${profile.email}?subject=${encodeURIComponent(
-    `Hiring Inquiry: ${selectedRole}`
-  )}&body=${encodeURIComponent(
-    `Hi Jashwant,\n\nWe came across your portfolio and would like to discuss a ${selectedRole} opportunity.\n\nBest regards,`
-  )}`;
-
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-      {/* Dark Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
-        onClick={onClose}
-      />
-
-      {/* Modal Window */}
-      <div className="relative z-10 w-full max-w-lg bg-card text-card-foreground border border-border/80 rounded-[28px] p-6 shadow-[0_0_80px_rgba(0,0,0,0.8)] animate-in zoom-in-95 duration-200 overflow-hidden">
-        
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-border/50 pb-4 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-brand text-primary-foreground font-black text-base shadow-md">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black tracking-tight text-foreground">Schedule 15-Min Intro Chat</h2>
-              <p className="text-xs font-semibold text-muted-foreground">Direct connection with Jashwant Rana</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-            aria-label="Close modal"
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="quick-note-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className={`${newsreader.variable} portfolio-theme fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/40 dark:bg-black/70 backdrop-blur-sm`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Send a quick note"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            key="quick-note-dialog"
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            className="relative w-full max-w-md bg-background text-foreground border border-border rounded-2xl p-6 shadow-2xl"
           >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Role Selector */}
-        <div className="mb-6">
-          <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
-            Select Role / Discussion Focus:
-          </label>
-          <div className="grid gap-2">
-            {roleOptions.map((role) => (
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-border">
+              <div>
+                <h2 className="portfolio-serif text-2xl font-normal text-foreground">
+                  Say hello
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Write a quick note to open in email, or copy it directly.
+                </p>
+              </div>
               <button
-                key={role}
                 type="button"
-                onClick={() => setSelectedRole(role)}
-                className={`p-3 rounded-xl text-xs font-bold text-left transition-all cursor-pointer flex items-center justify-between ${
-                  selectedRole === role
-                    ? "bg-brand/10 border border-brand text-brand shadow-sm"
-                    : "bg-muted/50 border border-border/50 text-muted-foreground hover:text-foreground"
-                }`}
+                onClick={onClose}
+                className="cursor-pointer p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                aria-label="Close modal"
               >
-                <span>{role}</span>
-                {selectedRole === role && <Check className="w-4 h-4 text-brand" />}
+                <X className="w-5 h-5" />
               </button>
-            ))}
-          </div>
-        </div>
+            </div>
 
-        {/* Direct Action Controls */}
-        <div className="space-y-3 mb-6">
-          <a
-            href={mailToUrl}
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-xs font-bold bg-brand text-primary-foreground shadow-lg transition-all hover:bg-brand/90 cursor-pointer"
-          >
-            <Send className="w-4 h-4" />
-            Open Pre-filled Email Draft
-          </a>
+            <div className="mt-5 space-y-4">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground mb-2">
+                  What&apos;s this about?
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {topicOptions.map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => setSelectedTopic(topic)}
+                      className={`cursor-pointer px-3 py-1.5 rounded-full text-xs border transition-colors ${
+                        selectedTopic === topic
+                          ? "bg-foreground text-background border-foreground"
+                          : "bg-card text-muted-foreground border-border hover:text-foreground"
+                      }`}
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={copyEmail}
-              className="flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold bg-muted/80 text-foreground border border-border/60 hover:bg-muted transition-colors cursor-pointer"
-            >
-              <Mail className="w-3.5 h-3.5 text-brand" />
-              <span>{copiedEmail ? "Email Copied!" : "Copy Email"}</span>
-            </button>
+              <div>
+                <label
+                  htmlFor="quick-note-name"
+                  className="block text-xs font-medium text-muted-foreground mb-1.5"
+                >
+                  Your name (optional)
+                </label>
+                <input
+                  id="quick-note-name"
+                  name="senderName"
+                  type="text"
+                  value={senderName}
+                  onChange={(e) => setSenderName(e.target.value)}
+                  placeholder="Alex"
+                  className="w-full px-3 py-2 rounded-lg bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-brand"
+                />
+              </div>
 
-            <button
-              type="button"
-              onClick={copyPhone}
-              className="flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold bg-muted/80 text-foreground border border-border/60 hover:bg-muted transition-colors cursor-pointer"
-            >
-              <Phone className="w-3.5 h-3.5 text-brand" />
-              <span>{copiedPhone ? "Phone Copied!" : "Copy Phone"}</span>
-            </button>
-          </div>
-        </div>
+              <div>
+                <label
+                  htmlFor="quick-note-message"
+                  className="block text-xs font-medium text-muted-foreground mb-1.5"
+                >
+                  Message (optional)
+                </label>
+                <textarea
+                  id="quick-note-message"
+                  name="message"
+                  rows={3}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Tell me a bit about the team or role..."
+                  className="w-full px-3 py-2 rounded-lg bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-brand resize-none"
+                />
+              </div>
 
-        {/* Footer Note */}
-        <div className="pt-4 border-t border-border/50 flex items-center justify-between text-[11px] text-muted-foreground font-medium">
-          <div className="flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-brand" />
-            <span>Response time: &lt;2 hours</span>
-          </div>
-          <span>Dehradun / Remote</span>
-        </div>
-      </div>
-    </div>,
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                <a
+                  href={mailToUrl}
+                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-sm font-medium bg-foreground text-background hover:bg-brand hover:text-brand-foreground transition-colors"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Open in email
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyDraft}
+                  className="cursor-pointer inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full text-sm font-medium border border-border bg-card text-foreground hover:border-brand hover:text-brand transition-colors"
+                >
+                  {copiedDraft ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-brand" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy note
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="cursor-pointer inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+              >
+                {copiedEmail ? (
+                  <Check className="w-3.5 h-3.5 text-brand" />
+                ) : (
+                  <Mail className="w-3.5 h-3.5 text-brand" />
+                )}
+                <span>{copiedEmail ? "Email copied" : profile.email}</span>
+              </button>
+              <a
+                href={`tel:${profile.phone}`}
+                className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+              >
+                <Phone className="w-3.5 h-3.5 text-brand" />
+                <span>{profile.phone}</span>
+              </a>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
     document.body
   );
 }

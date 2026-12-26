@@ -9,25 +9,44 @@ export const profile = {
   location: "Dehradun, India",
   address: "36/1, Shastri Nagar, Seemadwar, Dehradun",
   linkedin: "https://linkedin.com/in/ranajashwant",
+  github: "https://github.com/knight-456",
+  githubUsername: "knight-456",
   medium: "https://medium.com/@rana.jashwant07",
+  mediumHandle: "@rana.jashwant07",
+  npm: "https://www.npmjs.com/~jashwant-456",
+  npmHandle: "~jashwant-456",
   summary:
     "I build the operational software teams open every morning: attendance apps, CRM/HRMS platforms, field dashboards, commerce flows and mobile products shipped to the Play Store.",
 };
 
 export const navItems = [
   { label: "Apps", id: "apps" },
+  { label: "Packages", id: "packages" },
   { label: "Experience", id: "experience" },
   { label: "Systems", id: "systems" },
-  { label: "Skills", id: "skills" },
-  { label: "Testimonials", id: "testimonials" },
-  { label: "Blogs", id: "blogs" },
+  { label: "Writing", id: "blogs" },
   { label: "Contact", id: "contact" },
 ] as const;
 
 export const highlights = [
-  { value: "4+", label: "years building production products" },
-  { value: "5+", label: "Android/iOS apps built from scratch" },
-  { value: "B2B + B2C", label: "SaaS, HRMS, commerce & field ops" },
+  { value: "4+ yrs", label: "Shipping production web & mobile" },
+  { value: "3 apps", label: "Live on the Google Play Store" },
+  { value: "Dehradun", label: "India · Open to remote roles" },
+];
+
+export const howIWork = [
+  {
+    title: "Built for real-world devices",
+    note: "I test on budget Android phones, flaky mobile networks, and aggressive OEM battery savers—not just simulators.",
+  },
+  {
+    title: "Clear code over clever tricks",
+    note: "Explicit state machines, predictable Redux/Query caches, and small pull requests teammates actually enjoy reviewing.",
+  },
+  {
+    title: "Ownership past deployment",
+    note: "From Play Store releases and crash monitoring to mentoring juniors and writing down the lessons afterward.",
+  },
 ];
 
 export const skillGroups = [
@@ -296,9 +315,9 @@ export const education = {
 };
 
 export const revealClass =
-  "reveal-on-scroll opacity-0 translate-y-8 transition-all duration-700 ease-out data-[animate=true]:opacity-100 data-[animate=true]:translate-y-0";
+  "reveal-on-scroll opacity-0 translate-y-4 transition-all duration-700 ease-out data-[animate=true]:opacity-100 data-[animate=true]:translate-y-0";
 export const panelClass =
-  "bg-background/70 border border-border/40 rounded-[20px] p-4 backdrop-blur-xl shadow-sm transition-all duration-300 hover:border-border";
+  "bg-card border border-border rounded-2xl p-6 transition-colors duration-200 hover:border-foreground/20";
 
 export type TBlog = {
   slug: string;
@@ -307,12 +326,57 @@ export type TBlog = {
   excerpt: string;
   content: string;
   date: string;
+  publishedAt?: string;
   readTime: string;
   tags: string[];
+  thumbnail?: string;
+  source?: "medium-live" | "curated";
   interactiveSimulator?: boolean;
 };
 
 export const blogs: TBlog[] = [
+  {
+    slug: "gotchas-in-react-native-background-geolocation-event-listeners-that-silently-dont-fire",
+    title: "Gotchas in react-native-background-geolocation: Event Listeners That Silently Don't Fire",
+    mediumUrl: "https://medium.com/@rana.jashwant07",
+    excerpt: "Production debugging guide for native background geolocation SDKs: why JS event listeners silently drop after headless restarts, and how to register native-safe callbacks.",
+    content: `One of the hardest bugs to diagnose in production React Native location apps is when the native SDK is actively collecting coordinates, yet your JavaScript \`onLocation\` or \`onMotionChange\` listeners silently stop firing.
+
+### 1. Why Listeners Silently Disappear
+* **Headless JS Lifecycle**: When Android terminates the UI Activity while the app is backgrounded, React components unmount and JS event subscriptions registered inside \`useEffect\` are torn down.
+* **Duplicate Registration vs. Missing Registration**: Registering listeners inside screen components instead of a top-level headless entry point causes missed events whenever the app boots silently in the background.
+
+### 2. Production Fix Pattern
+* Register native background geolocation listeners at the **root module / Headless Task layer** before \`ready()\` resolves.
+* Persist critical telemetry directly via the SDK's built-in HTTP sync or native SQLite queue rather than relying solely on JS-thread callbacks.
+* Always verify listener attachment with native log diagnostics rather than JS \`console.log\`.`,
+    date: "Jun 18, 2026",
+    publishedAt: "2026-06-18T00:00:00.000Z",
+    readTime: "6 min read",
+    tags: ["React Native", "Background Geolocation", "Debugging"],
+    source: "curated",
+  },
+  {
+    slug: "keeping-a-native-background-sdks-auth-token-fresh-without-waking-the-js-thread",
+    title: "Keeping a Native Background SDK's Auth Token Fresh Without Waking the JS Thread",
+    mediumUrl: "https://medium.com/@rana.jashwant07",
+    excerpt: "How native background location SDKs execute HTTP requests independently of React Native's JS bridge, and how to rotate expiring JWTs natively without 401 failure storms.",
+    content: `When a native background tracking SDK posts GPS batches directly from native Android/iOS HTTP clients, your React Native Axios interceptor never runs. Once the short-lived JWT expires mid-shift, every background location upload starts failing with \`401 Unauthorized\`.
+
+### 1. The Token Expiry Disconnect
+* Your foreground app refreshes JWTs inside the JS thread, while the background native service holds a stale copy of the old \`Authorization\` header.
+* Waking the JS engine purely to refresh a token wastes battery and is frequently throttled by Android Doze mode.
+
+### 2. Native-First Token Rotation Blueprint
+* Configure the SDK's native \`authorization\` / refresh-token endpoint directly so native HTTP interceptors refresh expired tokens automatically on \`401\`.
+* Synchronize refreshed tokens back to encrypted native storage (\`EncryptedSharedPreferences\` / Keychain) so both JS and Native layers always read a single source of truth.
+* Pair with deterministic Idempotency Keys so retried batches after token refresh never duplicate attendance logs.`,
+    date: "Jun 15, 2026",
+    publishedAt: "2026-06-15T00:00:00.000Z",
+    readTime: "6 min read",
+    tags: ["React Native", "Auth Tokens", "Native Architecture"],
+    source: "curated",
+  },
   {
     slug: "the-real-permission-flow-for-background-location-in-react-native-android-ios",
     title: "The Real Permission Flow for Background Location in React Native (Android & iOS)",

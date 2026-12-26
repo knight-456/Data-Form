@@ -1,43 +1,40 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowUp, Calendar } from "lucide-react";
-import { navItems } from "./data";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { ArrowUp } from "lucide-react";
 import { BackgroundElements } from "./_components/background-elements";
 import { Header } from "./_components/header";
 import { HeroSection } from "./_components/hero-section";
-import { MetricsScorecard } from "./_components/metrics-scorecard";
 import { AppsSection } from "./_components/apps-section";
+import { PackagesSection } from "./_components/packages-section";
 import { ExperienceSection } from "./_components/experience-section";
 import { SystemsSection } from "./_components/systems-section";
 import { CodeDiffViewer } from "./_components/code-diff-viewer";
 import { SkillsSection } from "./_components/skills-section";
-import { TestimonialsSection } from "./_components/testimonials-section";
 import { BlogsSection } from "./_components/blogs-section";
+import { TestimonialsSection } from "./_components/testimonials-section";
 import { ContactSection } from "./_components/contact-section";
-import { ParticleBackground } from "./_components/particle-background";
 import { TerminalOverlay } from "./_components/terminal-overlay";
 import { QuickConnectModal } from "./_components/quick-connect-modal";
-import { BtlAiAssistant } from "../../components/btl-ai-assistant";
-import { BtlOnboardingTour } from "../../components/btl-onboarding-tour";
+import { ResumeModal } from "./_components/resume-modal";
 
 export default function PortfolioPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [quickConnectOpen, setQuickConnectOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [resumeOpen, setResumeOpen] = useState(false);
 
   const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
-
     if (!element) return;
 
-    // Adjust for sticky header height
-    const headerOffset = 80;
-    const elementPosition = element.getBoundingClientRect().top;
-    const offsetPosition = elementPosition + window.scrollY - headerOffset;
+    const headerOffset = 72;
+    const top = element.getBoundingClientRect().top + window.scrollY - headerOffset;
 
     window.scrollTo({
-      top: offsetPosition,
-      behavior: "smooth"
+      top: Math.max(0, top),
+      behavior: "smooth",
     });
 
     if (sectionId === "top") {
@@ -49,13 +46,7 @@ export default function PortfolioPage() {
   };
 
   useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 400) {
-        setShowBackToTop(true);
-      } else {
-        setShowBackToTop(false);
-      }
-    };
+    const handleScroll = () => setShowBackToTop(window.scrollY > 600);
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -75,91 +66,99 @@ export default function PortfolioPage() {
   }, []);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight) {
-            entry.target.setAttribute("data-animate", "true");
-            observer.unobserve(entry.target);
+    const revealVisible = () => {
+      const threshold = window.innerHeight + 120;
+      document
+        .querySelectorAll(".reveal-on-scroll:not([data-animate='true'])")
+        .forEach((el) => {
+          // Reveal anything currently on screen OR already scrolled past during fast jumps
+          if (el.getBoundingClientRect().top <= threshold) {
+            el.setAttribute("data-animate", "true");
           }
         });
-      },
-      // Trigger as soon as 1px is visible, with a small leading margin
-      { threshold: 0, rootMargin: "100px 0px 0px 0px" }
-    );
+    };
 
-    const timeoutId = setTimeout(() => {
-      const elements = document.querySelectorAll(".reveal-on-scroll");
-      elements.forEach((el) => observer.observe(el));
-    }, 100);
+    const timeoutId = setTimeout(revealVisible, 60);
+    window.addEventListener("scroll", revealVisible, { passive: true });
+    window.addEventListener("resize", revealVisible, { passive: true });
+    const mutationObserver = new MutationObserver(revealVisible);
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
 
     return () => {
       clearTimeout(timeoutId);
-      observer.disconnect();
+      window.removeEventListener("scroll", revealVisible);
+      window.removeEventListener("resize", revealVisible);
+      mutationObserver.disconnect();
     };
   }, []);
 
   return (
-    <main
-      id="top"
-      className="relative min-h-screen font-sans text-foreground selection:bg-brand/20 selection:text-brand pb-8"
-    >
-      <BackgroundElements />
-      <ParticleBackground />
-      <Header scrollToSection={scrollToSection} />
-      
-      <HeroSection />
-      
-      {/* 1. Verified Metrics Scorecard */}
-      {/* <MetricsScorecard /> */}
-      
-      <AppsSection />
-      <ExperienceSection />
-      <SystemsSection />
-      
-      {/* 2. Interactive Code & Architecture Diff Viewer */}
-      <CodeDiffViewer />
-      
-      <SkillsSection />
-      <TestimonialsSection />
-      <BlogsSection />
-      <ContactSection />
-      
-      <TerminalOverlay />
-
-      {/* Quick Connect Interview Scheduling Trigger Button */}
-      <button
-        type="button"
-        onClick={() => setQuickConnectOpen(true)}
-        className="fixed bottom-6 left-6 z-50 flex items-center gap-2 px-4 py-3 rounded-full bg-brand text-primary-foreground font-bold text-xs shadow-[0_10px_30px_hsla(var(--brand),0.35)] hover:scale-105 transition-all cursor-pointer group"
+    <MotionConfig reducedMotion="user">
+      <main
+        id="top"
+        className="relative min-h-screen overflow-x-clip text-foreground selection:bg-brand/20 selection:text-foreground"
       >
-        <Calendar className="w-4 h-4 group-hover:rotate-12 transition-transform" />
-        <span>Book 15-Min Chat</span>
-      </button>
+        <BackgroundElements />
+        <Header
+          scrollToSection={scrollToSection}
+          onOpenCommand={() => setCommandOpen(true)}
+          onOpenResume={() => setResumeOpen(true)}
+        />
 
-      {/* Floating Back to Top Pill Button */}
-      {showBackToTop && (
-        <button
-          type="button"
-          onClick={() => scrollToSection("top")}
-          className="fixed bottom-24 right-6 z-50 p-3.5 rounded-full bg-card border border-border/60 text-foreground shadow-lg hover:bg-muted transition-all cursor-pointer animate-in fade-in duration-200"
-          aria-label="Back to top"
-        >
-          <ArrowUp className="w-4 h-4" />
-        </button>
-      )}
+        <HeroSection
+          onOpenChat={() => setQuickConnectOpen(true)}
+          onOpenResume={() => setResumeOpen(true)}
+        />
+        <AppsSection />
+        <PackagesSection />
+        <ExperienceSection />
+        <SystemsSection />
+        <CodeDiffViewer />
+        <SkillsSection />
+        <BlogsSection />
+        <TestimonialsSection />
+        <ContactSection onOpenChat={() => setQuickConnectOpen(true)} />
 
-      {/* Quick Connect Modal */}
-      <QuickConnectModal
-        isOpen={quickConnectOpen}
-        onClose={() => setQuickConnectOpen(false)}
-      />
+        {/* Quick Jump Command Palette (Ctrl/Cmd+K or header search icon) */}
+        <TerminalOverlay
+          isOpen={commandOpen}
+          onOpenChange={setCommandOpen}
+          scrollToSection={scrollToSection}
+        />
 
-      {/* Global BTL AI Copilot Assistant */}
-      <BtlAiAssistant />
+        {/* Quick Note / Contact Modal */}
+        <QuickConnectModal
+          isOpen={quickConnectOpen}
+          onClose={() => setQuickConnectOpen(false)}
+        />
 
-      {/* BTL Onboarding Welcome Tour Wizard */}
-      <BtlOnboardingTour />
-    </main>
+        {/* Resume Preview Modal */}
+        <ResumeModal
+          isOpen={resumeOpen}
+          onClose={() => setResumeOpen(false)}
+        />
+
+        {/* Single subtle back-to-top button */}
+        <AnimatePresence>
+          {showBackToTop && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 12, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.9 }}
+              transition={{ type: "spring", stiffness: 380, damping: 28 }}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => scrollToSection("top")}
+              className="cursor-pointer fixed bottom-5 right-5 z-40 p-2.5 rounded-full bg-card/95 backdrop-blur-sm border border-border text-muted-foreground hover:text-foreground hover:border-brand/50 shadow-md transition-colors"
+              aria-label="Back to top"
+              title="Back to top"
+            >
+              <ArrowUp className="w-4 h-4" />
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </main>
+    </MotionConfig>
   );
 }

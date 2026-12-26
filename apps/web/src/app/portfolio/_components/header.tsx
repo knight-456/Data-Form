@@ -1,329 +1,347 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Download, Moon, Sun, UserRound, Sparkles, Menu, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Download, Moon, Sun, Menu, X, Search, ExternalLink } from "lucide-react";
 import { useTheme } from "next-themes";
-import { navItems, profile, RESUME_URL } from "../data";
-import { BtlAppSwitcher } from "../../../components/btl-app-switcher";
-import { BtlNotificationCenter } from "../../../components/btl-notification-center";
-import { BtlCommandPalette } from "../../../components/btl-command-palette";
+import { navItems, profile } from "../data";
+import { newsreader } from "../fonts";
 
-export function Header({ scrollToSection }: { scrollToSection: (id: string) => void }) {
-  const { theme, setTheme } = useTheme();
+export function Header({
+  scrollToSection,
+  onOpenCommand,
+  onOpenResume,
+}: {
+  scrollToSection: (id: string) => void;
+  onOpenCommand: () => void;
+  onOpenResume: () => void;
+}) {
+  const { resolvedTheme, setTheme } = useTheme();
   const [activeSection, setActiveSection] = useState<string>("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isClosing, setIsClosing] = useState(false);
   const [mounted, setMounted] = useState(false);
-
+  const [scrolled, setScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
 
   useEffect(() => {
     setMounted(true);
     const handleScroll = () => {
-      const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-      if (totalHeight > 0) {
-        setScrollProgress((window.scrollY / totalHeight) * 100);
-      }
+      const y = window.scrollY;
+      setScrolled(y > 12);
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(total > 0 ? Math.min(100, (y / total) * 100) : 0);
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const closeDrawer = () => {
-    setIsClosing(true);
-    setTimeout(() => {
-      setMobileMenuOpen(false);
-      setIsClosing(false);
-    }, 280);
-  };
-
-  const openDrawer = () => {
-    setIsClosing(false);
-    setMobileMenuOpen(true);
-  };
-
-  const toggleDrawer = () => {
-    if (mobileMenuOpen) {
-      closeDrawer();
-    } else {
-      openDrawer();
-    }
-  };
-
-  // Lock body scroll when mobile side drawer is open
   useEffect(() => {
-    if (mobileMenuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
   }, [mobileMenuOpen]);
 
   useEffect(() => {
-    const observerOptions = {
-      root: null,
-      rootMargin: "-30% 0px -60% 0px",
-      threshold: 0,
-    };
+    const updateActive = () => {
+      const y = window.scrollY;
+      const vh = window.innerHeight;
+      const docHeight = document.documentElement.scrollHeight;
 
-    const observerCallback = (entries: IntersectionObserverEntry[]) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          setActiveSection((prev) => (prev !== entry.target.id ? entry.target.id : prev));
+      if (y < 240) {
+        setActiveSection("");
+        return;
+      }
+
+      if (y + vh >= docHeight - 80) {
+        setActiveSection("contact");
+        return;
+      }
+
+      let current = "";
+      for (const item of navItems) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= 160) {
+          current = item.id;
         }
-      });
+      }
+      setActiveSection(current);
     };
 
-    const observer = new IntersectionObserver(observerCallback, observerOptions);
-
-    navItems.forEach((item) => {
-      const element = document.getElementById(item.id);
-      if (element) observer.observe(element);
-    });
-
-    return () => {
-      navItems.forEach((item) => {
-        const element = document.getElementById(item.id);
-        if (element) observer.unobserve(element);
-      });
-    };
+    window.addEventListener("scroll", updateActive, { passive: true });
+    updateActive();
+    return () => window.removeEventListener("scroll", updateActive);
   }, []);
 
-  const themeOptions = useMemo(
-    () => [
-      { value: "light" as const, label: "Light", icon: Sun },
-      { value: "dark" as const, label: "Dark", icon: Moon },
-      { value: "system" as const, label: "System", icon: UserRound },
-    ],
-    []
-  );
+  const toggleTheme = () => {
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+  };
 
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-md border-b border-border/40 bg-background/60">
-      {/* Scroll Progress Line */}
-      <div
-        className="h-[2px] bg-brand transition-all duration-150 ease-out"
-        style={{ width: `${scrollProgress}%` }}
-      />
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        
-        {/* Brand Logo & Name */}
+    <header
+      className={`sticky top-0 z-50 transition-colors duration-200 ${
+        scrolled
+          ? "bg-background/90 backdrop-blur-md border-b border-border"
+          : "bg-background/60 backdrop-blur-sm border-b border-transparent"
+      }`}
+    >
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+        {/* Wordmark */}
         <button
           type="button"
           onClick={() => scrollToSection("top")}
-          className="flex items-center gap-3 text-left transition-opacity hover:opacity-80 group cursor-pointer"
+          className="group flex items-baseline gap-2 cursor-pointer text-left shrink-0"
           aria-label="Scroll to top"
         >
-          <span className="flex items-center justify-center w-10 h-10 rounded-xl bg-foreground text-background font-black text-base shadow-[0_4px_14px_rgba(0,0,0,0.1)] dark:shadow-none group-hover:scale-105 transition-transform duration-300">
-            JR
+          <span className="portfolio-serif text-[1.25rem] sm:text-[1.35rem] font-medium tracking-[-0.02em] text-foreground group-hover:text-brand transition-colors">
+            {profile.name}
           </span>
-          <span className="hidden text-left sm:block">
-            <span className="block text-sm font-bold tracking-tight text-foreground">{profile.name}</span>
-            <span className="block text-xs font-medium text-muted-foreground">{profile.title}</span>
-          </span>
+          <span className="hidden md:inline-block w-1.5 h-1.5 rounded-full bg-brand translate-y-[-1px]" />
         </button>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Portfolio sections">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => scrollToSection(item.id)}
-              className={`px-4 py-2 text-sm font-semibold rounded-full transition-all cursor-pointer ${
-                activeSection === item.id
-                  ? "text-brand bg-brand/10 dark:bg-brand/15 font-bold"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        {/* Clean Horizontal Text Navigation */}
+        <nav className="hidden lg:flex items-center gap-6" aria-label="Portfolio sections">
+          {navItems.map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => scrollToSection(item.id)}
+                className={`relative py-1 text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {item.label}
+                {isActive && (
+                  <motion.span
+                    layoutId="header-active-nav"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    className="absolute inset-x-0 -bottom-0.5 h-[1.5px] bg-brand"
+                  />
+                )}
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Header Right Actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          
-          {/* Live Platform CTA - Commented out for now
-          <a
-            href="/dashboard"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold text-brand bg-brand/10 border border-brand/20 transition-all hover:bg-brand hover:text-white hover:border-brand shadow-sm"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Try Live BTL Platform</span>
-          </a>
-          */}
-
-          {/* Theme Selector */}
-          <div className="flex items-center bg-muted/50 rounded-full p-1 border border-border/50" aria-label="Theme selector">
-            {themeOptions.map((option) => {
-              const Icon = option.icon;
-              const isActive = theme === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full cursor-pointer text-xs font-semibold transition-all ${
-                    isActive
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                  onClick={() => setTheme(option.value)}
-                  aria-pressed={isActive}
-                  title={`${option.label} theme`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">{option.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* BTL Global Command Palette (Ctrl+K) */}
-          <BtlCommandPalette />
-
-          {/* Google-Style BTL 9-Dot App Switcher */}
-          <BtlAppSwitcher />
-
-          {/* BTL Notification Center Bell */}
-          <BtlNotificationCenter />
-
-          {/* Download Resume Button */}
-          <a
-            href={RESUME_URL}
-            download="JASHWANT_RANA_RESUME.pdf"
-            className="cursor-pointer flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold bg-foreground text-background transition-all hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] dark:hover:shadow-brand/20 dark:hover:bg-brand"
-          >
-            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span className="hidden sm:inline">Resume</span>
-          </a>
-
-          {/* Mobile Menu Button */}
+        {/* Right Utility Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
-            onClick={toggleDrawer}
-            className="p-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted lg:hidden cursor-pointer"
-            aria-label="Toggle mobile navigation"
+            onClick={onOpenCommand}
+            className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer border border-transparent hover:border-border"
+            aria-label="Open quick jump menu"
+            title="Quick jump (Ctrl+K)"
           >
-            {mobileMenuOpen && !isClosing ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <Search className="w-3.5 h-3.5" />
+            <kbd className="portfolio-mono text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+              ⌘K
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            aria-label="Toggle light or dark mode"
+            title="Toggle theme"
+          >
+            {mounted && resolvedTheme === "dark" ? (
+              <Sun className="w-4 h-4" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenResume}
+            className="cursor-pointer hidden sm:inline-flex items-center gap-1.5 ml-1 px-3.5 py-1.5 rounded-full text-[13px] font-medium bg-foreground text-background hover:bg-brand hover:text-brand-foreground transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Resume</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="p-2 rounded-lg text-foreground hover:bg-muted lg:hidden cursor-pointer transition-colors"
+            aria-label="Open navigation menu"
+          >
+            <Menu className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      {/* Mobile Side Drawer Portal */}
-      {mobileMenuOpen && mounted && createPortal(
-        <div className="fixed inset-0 z-[9999] lg:hidden flex">
-          {/* Dark Semi-transparent Backdrop with smooth Fade-in & Fade-out */}
-          <div
-            className={`fixed inset-0 bg-background/80 dark:bg-black/80 backdrop-blur-md transition-opacity duration-300 ${
-              isClosing ? "opacity-0" : "opacity-100 animate-in fade-in duration-300"
-            }`}
-            onClick={closeDrawer}
-          />
+      {/* Hairline scroll indicator */}
+      <div className="h-[1.5px] w-full bg-transparent">
+        <div
+          className="h-full bg-brand/70 transition-[width] duration-150 ease-out"
+          style={{ width: `${scrollProgress}%` }}
+        />
+      </div>
 
-          {/* Dynamic Theme-Aware Right Side Drawer Container with Slide-in & Slide-out */}
-          <aside
-            className={`fixed top-0 right-0 bottom-0 w-[300px] max-w-[85vw] h-full bg-card text-card-foreground border-l border-border/80 shadow-[0_0_50px_rgba(0,0,0,0.25)] dark:shadow-[0_0_80px_rgba(0,0,0,0.9)] p-6 flex flex-col justify-between z-[10000] transition-transform duration-300 ease-in-out ${
-              isClosing
-                ? "translate-x-full"
-                : "translate-x-0 animate-in slide-in-from-right duration-300 ease-out"
-            } overflow-y-auto`}
-          >
-            <div>
-              {/* Drawer Header */}
-              <div className="flex items-center justify-between border-b border-border/50 pb-4 mb-6">
-                <div className="flex items-center gap-3">
-                  <span className="flex items-center justify-center w-9 h-9 rounded-xl bg-foreground text-background font-black text-sm shadow-md">
-                    JR
-                  </span>
-                  <div>
-                    <span className="block text-sm font-bold tracking-tight text-foreground">{profile.name}</span>
-                    <span className="block text-[11px] font-medium text-muted-foreground">{profile.title}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeDrawer}
-                  className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  aria-label="Close menu"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Navigation Links */}
-              <nav className="flex flex-col space-y-2" aria-label="Mobile portfolio navigation">
-                {navItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      scrollToSection(item.id);
-                      closeDrawer();
-                    }}
-                    className={`px-4 py-3.5 text-sm font-bold rounded-xl text-left transition-all cursor-pointer flex items-center justify-between ${
-                      activeSection === item.id
-                        ? "text-brand bg-brand/10 dark:bg-brand/20 font-extrabold border border-brand/30 shadow-sm"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {activeSection === item.id && <span className="w-2.5 h-2.5 rounded-full bg-brand animate-pulse shadow-[0_0_8px_var(--brand)]" />}
-                  </button>
-                ))}
-              </nav>
-            </div>
-
-            {/* Bottom Footer Actions & Theme Switcher */}
-            <div className="pt-6 border-t border-border/50 space-y-4">
-              
-              {/* Theme Toggle Selector in Drawer */}
-              <div className="flex items-center justify-between bg-muted/60 rounded-xl p-1.5 border border-border/50">
-                <span className="text-xs font-bold text-muted-foreground pl-2">Theme:</span>
-                <div className="flex items-center gap-1">
-                  {themeOptions.map((option) => {
-                    const Icon = option.icon;
-                    const isActive = theme === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => setTheme(option.value)}
-                        className={`p-2 rounded-lg transition-all cursor-pointer ${
-                          isActive
-                            ? "bg-background text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                        title={`${option.label} theme`}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <a
-                href={RESUME_URL}
-                download="JASHWANT_RANA_RESUME.pdf"
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold bg-brand text-primary-foreground shadow-lg transition-all hover:bg-brand/90"
+      {/* Animated Mobile Drawer */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <div
+                className={`${newsreader.variable} portfolio-theme fixed inset-0 z-[9999] lg:hidden`}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Navigation menu"
               >
-                <Download className="w-4 h-4" />
-                Download Resume
-              </a>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="fixed inset-0 bg-black/35 dark:bg-black/65 backdrop-blur-[2px]"
+                  onClick={() => setMobileMenuOpen(false)}
+                />
+                <motion.aside
+                  initial={{ x: "100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: "100%" }}
+                  transition={{ type: "spring", stiffness: 360, damping: 36 }}
+                  className="fixed top-0 right-0 bottom-0 w-[290px] max-w-[85vw] bg-background text-foreground border-l border-border p-6 flex flex-col justify-between shadow-2xl"
+                >
+                  <div>
+                    <div className="flex items-center justify-between pb-5 border-b border-border">
+                      <div>
+                        <p className="portfolio-serif text-lg font-medium text-foreground">
+                          {profile.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{profile.title}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                        aria-label="Close navigation menu"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
 
-              <p className="text-[10px] text-center text-muted-foreground font-semibold">
-                © {new Date().getFullYear()} Jashwant Rana
-              </p>
-            </div>
-          </aside>
-        </div>,
-        document.body
-      )}
+                    <nav className="mt-5 flex flex-col" aria-label="Mobile portfolio sections">
+                      {navItems.map((item, idx) => {
+                        const isActive = activeSection === item.id;
+                        return (
+                          <motion.button
+                            key={item.id}
+                            type="button"
+                            initial={{ opacity: 0, x: 14 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: 0.04 + idx * 0.03, duration: 0.2 }}
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              setTimeout(() => scrollToSection(item.id), 160);
+                            }}
+                            className={`py-3 text-left text-[16px] border-b border-border/60 transition-colors cursor-pointer flex items-center justify-between ${
+                              isActive
+                                ? "text-brand font-medium"
+                                : "text-foreground/85 hover:text-brand"
+                            }`}
+                          >
+                            <span className="portfolio-serif">{item.label}</span>
+                            {isActive && <span className="w-1.5 h-1.5 rounded-full bg-brand" />}
+                          </motion.button>
+                        );
+                      })}
+                    </nav>
+                  </div>
+
+                  <div className="space-y-3 pt-5">
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          onOpenCommand();
+                        }}
+                        className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-border hover:text-foreground cursor-pointer"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                        Quick jump
+                      </button>
+                      <button
+                        type="button"
+                        onClick={toggleTheme}
+                        className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-border hover:text-foreground cursor-pointer"
+                      >
+                        {resolvedTheme === "dark" ? (
+                          <>
+                            <Sun className="w-3.5 h-3.5" /> Light
+                          </>
+                        ) : (
+                          <>
+                            <Moon className="w-3.5 h-3.5" /> Dark
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 py-1 text-xs font-medium text-muted-foreground">
+                      <a
+                        href={profile.github}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-brand"
+                      >
+                        GitHub <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <a
+                        href={profile.medium}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-brand"
+                      >
+                        Medium <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <a
+                        href={profile.npm}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-brand"
+                      >
+                        npm <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <a
+                        href={profile.linkedin}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-brand"
+                      >
+                        LinkedIn <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenResume();
+                      }}
+                      className="cursor-pointer w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-full text-sm font-medium bg-foreground text-background hover:bg-brand hover:text-brand-foreground transition-colors"
+                    >
+                      <Download className="w-4 h-4" />
+                      Preview Resume
+                    </button>
+                  </div>
+                </motion.aside>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </header>
   );
 }

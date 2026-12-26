@@ -94,22 +94,309 @@
   --gradient-end: 195 90% 48%;
 }
 
-/* Portfolio Page Pure Dark Blue Theme Overrides */
+/* Portfolio Page — Warm Editorial Paper & Ink Theme */
+html:has(.portfolio-theme),
+html:has(.portfolio-theme) body {
+  background-color: #faf8f4;
+  color: #1c1917;
+}
+
+html.dark:has(.portfolio-theme),
+html.dark:has(.portfolio-theme) body {
+  background-color: #131210;
+  color: #f4f1ea;
+}
+
 .portfolio-theme {
-  --brand: 210 100% 45%;
-  --brand-light: 208 100% 60%;
-  --brand-dark: 212 100% 32%;
-  --gradient-start: 210 100% 45%;
-  --gradient-end: 195 90% 42%;
+  --background: 40 33% 97%;
+  --foreground: 24 10% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 24 10% 10%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 24 10% 10%;
+  --primary: 24 10% 10%;
+  --primary-foreground: 40 33% 97%;
+  --secondary: 38 24% 92%;
+  --secondary-foreground: 24 10% 14%;
+  --muted: 38 22% 93%;
+  --muted-foreground: 25 6% 40%;
+  --accent: 168 42% 92%;
+  --accent-foreground: 170 74% 20%;
+  --border: 35 18% 86%;
+  --input: 35 18% 84%;
+  --ring: 170 74% 24%;
+
+  --brand: 170 74% 24%;
+  --brand-foreground: 0 0% 100%;
+  --brand-light: 168 46% 36%;
+  --brand-dark: 171 78% 18%;
+  --gradient-start: 170 74% 24%;
+  --gradient-end: 168 55% 32%;
+
+  /* Re-bind Tailwind v4 --color-* tokens locally so they never freeze to :root */
+  --color-background: #faf8f4;
+  --color-foreground: #1c1917;
+  --color-card: #ffffff;
+  --color-card-foreground: #1c1917;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1c1917;
+  --color-primary: #1c1917;
+  --color-primary-foreground: #faf8f4;
+  --color-secondary: #f2ede4;
+  --color-secondary-foreground: #26231f;
+  --color-muted: #f2ede4;
+  --color-muted-foreground: #625c55;
+  --color-accent: #e6f2ef;
+  --color-accent-foreground: #0c5549;
+  --color-border: #e3ddd1;
+  --color-input: #dcd5c8;
+  --color-ring: #0f6b5c;
+  --color-brand: #0f6b5c;
+  --color-brand-foreground: #ffffff;
+  --color-brand-light: #328879;
+  --color-brand-dark: #0a4e43;
+
+  --pf-surface: #ffffff;
+  --pf-surface-alt: #f4f0e8;
+  --pf-hairline: #e3ddd1;
+  --pf-ink: #1c1917;
+  --pf-ink-soft: #57534e;
+  --pf-ink-muted: #78716c;
+  --pf-accent: #0f6b5c;
+  --pf-accent-soft: #e6f2ef;
+  --pf-warm: #b45309;
+  --pf-warm-soft: #fdf3e7;
+
+  background-color: #faf8f4;
+  color: #1c1917;
 }
 
 .dark .portfolio-theme,
 .dark.portfolio-theme {
-  --brand: 210 100% 55%;
-  --brand-light: 208 100% 68%;
-  --brand-dark: 212 100% 38%;
-  --gradient-start: 210 100% 55%;
-  --gradient-end: 195 90% 48%;
+  --background: 30 9% 7%;
+  --foreground: 40 24% 94%;
+  --card: 30 8% 11%;
+  --card-foreground: 40 24% 94%;
+  --popover: 30 8% 11%;
+  --popover-foreground: 40 24% 94%;
+  --primary: 40 24% 94%;
+  --primary-foreground: 30 9% 7%;
+  --secondary: 30 7% 15%;
+  --secondary-foreground: 40 24% 92%;
+  --muted: 30 7% 15%;
+  --muted-foreground: 32 8% 66%;
+  --accent: 168 30% 17%;
+  --accent-foreground: 165 48% 72%;
+  --border: 30 8% 20%;
+  --input: 30 8% 22%;
+  --ring: 165 46% 52%;
+
+  --brand: 165 46% 50%;
+  --brand-foreground: 30 9% 7%;
+  --brand-light: 164 52% 62%;
+  --brand-dark: 167 52% 38%;
+  --gradient-start: 165 46% 50%;
+  --gradient-end: 168 42% 40%;
+
+  --color-background: #131210;
+  --color-foreground: #f4f1ea;
+  --color-card: #1b1916;
+  --color-card-foreground: #f4f1ea;
+  --color-popover: #1b1916;
+  --color-popover-foreground: #f4f1ea;
+  --color-primary: #f4f1ea;
+  --color-primary-foreground: #131210;
+  --color-secondary: #26231f;
+  --color-secondary-foreground: #efeae0;
+  --color-muted: #24211d;
+  --color-muted-foreground: #aea79d;
+  --color-accent: #1c312c;
+  --color-accent-foreground: #7dd9c4;
+  --color-border: #302c26;
+  --color-input: #36312a;
+  --color-ring: #45b8a0;
+  --color-brand: #45b8a0;
+  --color-brand-foreground: #131210;
+  --color-brand-light: #6fd0bb;
+  --color-brand-dark: #2f927e;
+
+  --pf-surface: #1b1916;
+  --pf-surface-alt: #24211d;
+  --pf-hairline: #302c26;
+  --pf-ink: #f4f1ea;
+  --pf-ink-soft: #b5aea4;
+  --pf-ink-muted: #8f887f;
+  --pf-accent: #45b8a0;
+  --pf-accent-soft: rgba(69, 184, 160, 0.14);
+  --pf-warm: #e5a34e;
+  --pf-warm-soft: rgba(229, 163, 78, 0.14);
+
+  background-color: #131210;
+  color: #f4f1ea;
+}
+
+.portfolio-serif {
+  font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
+}
+
+.portfolio-mono {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.portfolio-theme .no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.portfolio-theme .no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Genuine Medium Article HTML Typography (matches warm editorial theme) */
+.medium-article-body {
+  color: var(--pf-ink-soft);
+  font-size: 1rem;
+  line-height: 1.78;
+}
+
+.medium-article-body > *:first-child {
+  margin-top: 0;
+}
+
+.medium-article-body h1,
+.medium-article-body h2,
+.medium-article-body h3,
+.medium-article-body h4 {
+  font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
+  color: var(--pf-ink);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  margin-top: 2.1rem;
+  margin-bottom: 0.75rem;
+}
+
+.medium-article-body h1,
+.medium-article-body h2 {
+  font-size: 1.65rem;
+}
+
+.medium-article-body h3 {
+  font-size: 1.4rem;
+}
+
+.medium-article-body h4 {
+  font-size: 1.18rem;
+}
+
+.medium-article-body p {
+  margin: 1.05rem 0;
+}
+
+.medium-article-body strong,
+.medium-article-body b {
+  color: var(--pf-ink);
+  font-weight: 600;
+}
+
+.medium-article-body em,
+.medium-article-body i {
+  font-style: italic;
+}
+
+.medium-article-body a {
+  color: var(--pf-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  word-break: break-word;
+}
+
+.medium-article-body a:hover {
+  opacity: 0.85;
+}
+
+.medium-article-body ul {
+  list-style: disc;
+  padding-left: 1.4rem;
+  margin: 1rem 0;
+}
+
+.medium-article-body ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+  margin: 1rem 0;
+}
+
+.medium-article-body li {
+  margin: 0.45rem 0;
+}
+
+.medium-article-body blockquote {
+  border-left: 2.5px solid var(--pf-accent);
+  padding: 0.25rem 0 0.25rem 1.15rem;
+  margin: 1.5rem 0;
+  font-family: var(--font-editorial), Georgia, serif;
+  font-style: italic;
+  font-size: 1.08rem;
+  color: var(--pf-ink);
+}
+
+.medium-article-body code {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  background-color: var(--color-muted);
+  color: var(--pf-ink);
+  border: 1px solid var(--color-border);
+  border-radius: 0.35rem;
+  padding: 0.12rem 0.38rem;
+}
+
+.medium-article-body pre {
+  background-color: #1b1a18;
+  color: #ebe6dc;
+  border: 1px solid var(--color-border);
+  border-radius: 0.85rem;
+  padding: 1.1rem 1.25rem;
+  margin: 1.4rem 0;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+.medium-article-body pre code {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+  white-space: pre;
+}
+
+.medium-article-body figure {
+  margin: 1.6rem 0;
+}
+
+.medium-article-body figure img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-border);
+  display: block;
+}
+
+.medium-article-body figcaption {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--pf-ink-muted);
+}
+
+.medium-article-body hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 2rem auto;
+  width: 40%;
 }
 
 /* Base Styles */

@@ -1,16 +1,42 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { newsreader } from "./fonts";
 
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-});
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://jashwantrana.dev";
 
 export const metadata: Metadata = {
-  title: "Jashwant Rana — Senior Software Engineer",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Jashwant Rana — Senior Software Engineer",
+    template: "%s · Jashwant Rana",
+  },
   description:
-    "Portfolio of Jashwant Rana, Senior Software Engineer specializing in React.js, Next.js, React Native, SaaS platforms, dashboards and mobile ecosystems.",
+    "Personal site of Jashwant Rana, Senior Software Engineer building dependable React, Next.js, and React Native apps, open-source npm packages, and writing on Medium from Dehradun, India.",
+  keywords: [
+    "Jashwant Rana",
+    "Senior Software Engineer",
+    "React Native Developer",
+    "Next.js",
+    "TypeScript",
+    "Frontend Engineer",
+    "Dehradun",
+    "Open Source",
+  ],
+  authors: [{ name: "Jashwant Rana", url: "https://github.com/knight-456" }],
+  creator: "Jashwant Rana",
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    title: "Jashwant Rana — Senior Software Engineer",
+    description:
+      "Building dependable mobile & web apps with React, Next.js, TypeScript, and React Native. 3 Play Store apps, open-source npm packages, and Medium writing.",
+    siteName: "Jashwant Rana",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Jashwant Rana — Senior Software Engineer",
+    description:
+      "Building dependable mobile & web apps with React, Next.js, TypeScript, and React Native.",
+  },
   icons: {
     icon: [
       { url: "/icon.png", type: "image/png" },
@@ -20,12 +46,13 @@ export const metadata: Metadata = {
     apple: ["/icon.png"],
   },
   robots: {
-    index: false,
-    follow: false,
-    nocache: true,
+    index: true,
+    follow: true,
     googleBot: {
-      index: false,
-      follow: false,
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
     },
   },
 };
@@ -36,19 +63,7 @@ export default function PortfolioLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={`${jakarta.className} portfolio-theme`}
-      style={
-        {
-          // Custom Pure Dark Blue Theme overrides specifically for the portfolio page
-          "--brand": "210 100% 45%",
-          "--brand-light": "208 100% 60%",
-          "--brand-dark": "212 100% 32%",
-          "--gradient-start": "210 100% 45%",
-          "--gradient-end": "195 90% 42%",
-        } as React.CSSProperties
-      }
-    >
+    <div className={`${newsreader.variable} portfolio-theme min-h-screen antialiased`}>
       {children}
     </div>
   );

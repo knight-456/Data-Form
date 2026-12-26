@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { Code2, Check, AlertTriangle, ArrowRight } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { SectionHeading } from "./section-heading";
-import { SpotlightCard } from "./spotlight-card";
-import { panelClass } from "../data";
+import { CodeBlock } from "./code-block";
 
 type TDiffTab = {
   id: string;
   label: string;
+  lang: string;
   beforeTitle: string;
   beforeCode: string;
   afterTitle: string;
@@ -19,133 +19,164 @@ type TDiffTab = {
 const diffTabs: TDiffTab[] = [
   {
     id: "location",
-    label: "Background Location Sync",
-    beforeTitle: "Naive Approach (Killed by OEM Power Managers)",
-    beforeCode: `// Naive JS setInterval in React Native
-setInterval(() => {
+    label: "Background location",
+    lang: "kotlin",
+    beforeTitle: "Before — naive JS interval",
+    beforeCode: `setInterval(() => {
   navigator.geolocation.getCurrentPosition((pos) => {
-    fetch("/api/location", { body: JSON.stringify(pos) });
+    fetch("/api/location", {
+      method: "POST",
+      body: JSON.stringify(pos),
+    });
   });
-}, 5000); // ❌ Fails when app goes to background`,
-    afterTitle: "Senior Architecture (Foreground Service + Self-Healing)",
-    afterCode: `// Native Android ForegroundService + WorkManager Watchdog
-class LocationTrackingService : Service() {
-  override onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+}, 5000);`,
+    afterTitle: "After — foreground service + watchdog",
+    afterCode: `class LocationTrackingService : Service() {
+  override fun onStartCommand(
+    intent: Intent?, flags: Int, startId: Int
+  ): Int {
     startForeground(NOTIFICATION_ID, createNotification())
     locationEngine.requestUpdates()
-    return START_STICKY // ✅ Self-restarts if killed
+    return START_STICKY
   }
 }`,
-    outcome: "Eliminated background tracking dropouts across Samsung & Xiaomi OEM power managers.",
+    outcome:
+      "Stopped background tracking dropouts caused by Samsung and Xiaomi battery managers.",
   },
   {
     id: "state",
-    label: "Offline State Machine",
-    beforeTitle: "Unsafe Boolean Flags",
-    beforeCode: `// Vulnerable to race conditions & invalid state sync
-if (isTracking && !isPaused && hasNetwork) {
+    label: "Offline state machine",
+    lang: "typescript",
+    beforeTitle: "Before — loose boolean flags",
+    beforeCode: `if (isTracking && !isPaused && hasNetwork) {
   saveCheckIn(userData);
-} // ❌ Causes duplicate attendance logs`,
-    afterTitle: "Strict Finite State Machine + SQLite Persistence",
-    afterCode: `// Explicit state transitions with atomic SQLite journal
-type State = 'IDLE' | 'PUNCHED_IN' | 'BREAK' | 'PUNCHED_OUT';
+}
+// Hard to trace when the app restarts mid-shift
+// and easy to accidentally log duplicates.`,
+    afterTitle: "After — explicit transitions + SQLite log",
+    afterCode: `type State = "IDLE" | "PUNCHED_IN" | "BREAK" | "PUNCHED_OUT";
+
 const transition = (curr: State, event: Event): State => {
   const next = FSMTable[curr][event];
   if (!next) throw new InvalidTransitionError();
   sqliteStore.saveStateLog(next);
   return next;
-}; // ✅ Zero invalid visit logs`,
-    outcome: "Zero duplicate attendance check-ins & reliable state restoration across app kills.",
+};`,
+    outcome:
+      "Eliminated duplicate attendance logs and restored active shifts cleanly after app kills.",
   },
   {
     id: "websockets",
-    label: "Real-time Dashboard Stream",
-    beforeTitle: "Polled HTTP Requests",
-    beforeCode: `// High server load & delayed dashboard updates
-useEffect(() => {
+    label: "Live dashboard updates",
+    lang: "typescript",
+    beforeTitle: "Before — polling every 3 seconds",
+    beforeCode: `useEffect(() => {
   const timer = setInterval(() => {
     fetchActiveAttendance();
-  }, 3000); // ❌ High latency & server load
+  }, 3000);
+  return () => clearInterval(timer);
 }, []);`,
-    afterTitle: "WebSocket Subscription + Redux Slice Sync",
-    afterCode: `// Live event stream with auto-reconnection backoff
-wsClient.on('FIELD_WORKER_UPDATE', (event) => {
+    afterTitle: "After — WebSocket delta sync",
+    afterCode: `wsClient.on("FIELD_WORKER_UPDATE", (event) => {
   dispatch(attendanceSlice.actions.updateWorker(event));
-}); // ✅ Real-time latency <50ms with automatic heartbeat`,
-    outcome: "Reduced API payload bandwidth by 75% and provided instant real-time field visibility.",
+});`,
+    outcome:
+      "Cut repeated API payload traffic and made manager dashboards update in real time.",
   },
 ];
 
 export function CodeDiffViewer() {
   const [activeTabId, setActiveTabId] = useState<string>("location");
-  const activeTab = diffTabs.find((tab) => tab.id === activeTabId) || diffTabs[0];
+  const activeTab = diffTabs.find((t) => t.id === activeTabId) || diffTabs[0];
 
   return (
-    <section id="code-diff" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 relative z-10 scroll-mt-20">
+    <section
+      id="code-notes"
+      className="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16 border-t border-border scroll-mt-20"
+    >
       <SectionHeading
-        eyebrow="Architectural Deep Dives"
-        title="Engineering Solutions: Naive Code vs. Production Architecture"
-        description="Compare naive frontend code implementations against the senior-level architecture patterns I use in production."
+        eyebrow="Engineering Notes"
+        title="How I clean up fragile code"
+        description="A few small before-and-after snippets from real mobile and dashboard problems I've run into."
       />
 
-      <SpotlightCard className={`${panelClass} mt-6 p-6 rounded-[24px] border border-border/40`}>
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2 pb-5 border-b border-border/40">
-          {diffTabs.map((tab) => (
+      {/* Minimal underlined tabs with sliding layoutId indicator */}
+      <div className="mt-8 flex items-center gap-6 border-b border-border overflow-x-auto no-scrollbar">
+        {diffTabs.map((tab) => {
+          const active = tab.id === activeTabId;
+          return (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTabId(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTabId === tab.id
-                  ? "bg-brand text-primary-foreground shadow-md"
-                  : "bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted"
+              className={`relative cursor-pointer shrink-0 pb-3 text-sm font-medium transition-colors ${
+                active
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Code2 className="w-4 h-4" />
-              <span>{tab.label}</span>
+              {tab.label}
+              {active && (
+                <motion.span
+                  layoutId="code-diff-tab"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  className="absolute inset-x-0 bottom-0 h-[2px] bg-brand"
+                />
+              )}
             </button>
-          ))}
-        </div>
+          );
+        })}
+      </div>
 
-        {/* Diff Comparison Grid */}
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          {/* Before: Naive Approach */}
-          <div className="flex flex-col justify-between rounded-2xl bg-rose-950/20 border border-rose-500/20 p-5 font-mono text-xs">
-            <div>
-              <div className="flex items-center gap-2 mb-3 text-rose-400 font-bold font-sans">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{activeTab.beforeTitle}</span>
+      {/* Animated crossfade between syntax-highlighted snippets */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab.id}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div className="mt-6 grid gap-5 lg:grid-cols-2">
+            <div className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col min-w-0">
+              <div className="px-4 py-2.5 border-b border-border bg-muted/50 flex items-center justify-between text-xs shrink-0">
+                <span className="font-medium text-muted-foreground">
+                  {activeTab.beforeTitle}
+                </span>
+                <span className="portfolio-mono text-[10px] text-rose-600 dark:text-rose-400">
+                  fragile
+                </span>
               </div>
-              <pre className="p-4 rounded-xl bg-black/60 border border-rose-500/20 text-rose-200/90 overflow-x-auto leading-relaxed">
-                <code>{activeTab.beforeCode}</code>
-              </pre>
+              <CodeBlock
+                code={activeTab.beforeCode}
+                language={activeTab.id === "location" ? "javascript" : activeTab.lang}
+                className="flex-1"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col min-w-0">
+              <div className="px-4 py-2.5 border-b border-border bg-muted/50 flex items-center justify-between text-xs shrink-0">
+                <span className="font-medium text-foreground">
+                  {activeTab.afterTitle}
+                </span>
+                <span className="portfolio-mono text-[10px] text-brand">
+                  production
+                </span>
+              </div>
+              <CodeBlock
+                code={activeTab.afterCode}
+                language={activeTab.lang}
+                className="flex-1"
+              />
             </div>
           </div>
 
-          {/* After: Production Architecture */}
-          <div className="flex flex-col justify-between rounded-2xl bg-emerald-950/20 border border-emerald-500/20 p-5 font-mono text-xs">
-            <div>
-              <div className="flex items-center gap-2 mb-3 text-emerald-400 font-bold font-sans">
-                <Check className="w-4 h-4 shrink-0" />
-                <span>{activeTab.afterTitle}</span>
-              </div>
-              <pre className="p-4 rounded-xl bg-black/60 border border-emerald-500/20 text-emerald-200/90 overflow-x-auto leading-relaxed">
-                <code>{activeTab.afterCode}</code>
-              </pre>
-            </div>
-          </div>
-        </div>
-
-        {/* Measurable Outcome Banner */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-brand/10 border border-brand/20 text-xs font-bold text-foreground">
-          <div className="flex items-center gap-2">
-            <ArrowRight className="w-4 h-4 text-brand shrink-0" />
-            <span>Engineering Impact:</span>
-            <span className="text-muted-foreground font-medium">{activeTab.outcome}</span>
-          </div>
-        </div>
-      </SpotlightCard>
+          <p className="mt-5 text-[14px] text-muted-foreground">
+            <span className="font-medium text-foreground">Takeaway: </span>
+            {activeTab.outcome}
+          </p>
+        </motion.div>
+      </AnimatePresence>
     </section>
   );
 }

@@ -1,50 +1,66 @@
-import { panelClass, revealClass, skillGroups } from "../data";
+import { howIWork, revealClass, skillGroups } from "../data";
 import { SectionHeading } from "./section-heading";
 import { GithubCalendar } from "./github-calendar";
-import { SpotlightCard } from "./spotlight-card";
 
 export function SkillsSection() {
   return (
-    <section id="skills" className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 relative z-10 scroll-mt-20">
+    <section
+      id="skills"
+      className="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16 border-t border-border scroll-mt-20"
+    >
       <SectionHeading
-        eyebrow="Technical toolkit"
-        title="Focused stack, production habits."
-        description="React, Next.js 15 and React Native are the center of gravity; the rest of the stack supports shipping dependable products."
+        eyebrow="Toolkit & Open Source"
+        title="Tools I reach for daily"
+        description="React, Next.js, TypeScript, and React Native sit at the center. Everything else is there to keep products fast and dependable."
       />
 
-      <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-        {skillGroups.map((group, index) => (
-          <SpotlightCard
-            key={group.title}
-            spotlightColor="rgba(59, 130, 246, 0.15)"
-            className={`${panelClass} ${revealClass} p-6 rounded-[24px] border border-border/40 hover:border-brand/40 transition-all`}
-            style={{ transitionDelay: `${(index + 1) * 100}ms` }}
-          >
-            <h3 className="text-lg font-black tracking-tight text-foreground">{group.title}</h3>
-            <div className="mt-6 flex flex-wrap gap-2 text-wrap">
+      {/* Open editorial columns */}
+      <div
+        className={`${revealClass} mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4`}
+      >
+        {skillGroups.map((group) => (
+          <div key={group.title} className="pt-4 border-t border-border">
+            <h3 className="text-sm font-semibold text-foreground">
+              {group.title}
+            </h3>
+            <ul className="mt-3.5 space-y-2">
               {group.items.map((item) => (
-                <span
+                <li
                   key={item}
-                  className="text-xs font-bold px-3 py-1.5 rounded-lg bg-muted/80 text-muted-foreground border border-border/50 shadow-sm hover:text-foreground hover:border-brand/30 transition-colors"
+                  className="text-[14px] text-muted-foreground leading-snug"
                 >
                   {item}
-                </span>
+                </li>
               ))}
-            </div>
-          </SpotlightCard>
+            </ul>
+          </div>
         ))}
       </div>
 
-      <div className={`mt-16 flex flex-col items-center w-full ${revealClass}`}>
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-brand mb-6 text-center">
-          Open Source Consistency
-        </h3>
-        <SpotlightCard
-          spotlightColor="rgba(59, 130, 246, 0.12)"
-          className={`${panelClass} w-full max-w-4xl p-6 rounded-[24px] border-border/50 hover:shadow-[0_8px_30px_hsla(var(--brand),0.08)] hover:border-brand/30`}
-        >
-          <GithubCalendar />
-        </SpotlightCard>
+      {/* Real live GitHub Contributions + Active Repositories */}
+      <div className={`${revealClass} mt-12`}>
+        <GithubCalendar />
+      </div>
+
+      {/* How I work strip */}
+      <div
+        className={`${revealClass} mt-8 rounded-2xl border border-border bg-card p-6 sm:p-8`}
+      >
+        <p className="portfolio-mono text-[11px] uppercase tracking-[0.14em] text-brand">
+          How I work
+        </p>
+        <div className="mt-5 grid gap-6 md:grid-cols-3">
+          {howIWork.map((item) => (
+            <div key={item.title}>
+              <h3 className="portfolio-serif text-lg font-normal text-foreground">
+                {item.title}
+              </h3>
+              <p className="mt-2 text-[13.5px] leading-[1.65] text-muted-foreground">
+                {item.note}
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );
