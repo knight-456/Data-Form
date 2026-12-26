@@ -7,34 +7,62 @@ import {
   Users,
   DollarSign,
   HardDrive,
-  Cpu,
-  Sparkles,
-  ArrowUpRight,
-  ShieldCheck,
+  Key,
   Calendar,
 } from "lucide-react";
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import { btlApiFetch } from "@/lib/btl-api";
+
+type TAnalyticsSummary = {
+  usersCount: number;
+  documentsCount: number;
+  productsCount: number;
+  lowStockCount: number;
+  catalogValue: number;
+  tasksCount: number;
+  tasksByStatus: {
+    TODO: number;
+    IN_PROGRESS: number;
+    IN_REVIEW: number;
+    COMPLETED: number;
+  };
+  calendarEventsCount: number;
+  storage: {
+    usedBytes: number;
+    usedGb: number;
+    totalGb: number;
+    percentage: number;
+  };
+  activeApiKeysCount: number;
+};
 
 export default function ReportsPage() {
-  const [data, setData] = useState<any>(null);
+  const [summary, setSummary] = useState<TAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/btl/analytics")
-      .then((res) => res.json())
-      .then((d) => {
-        if (d.success) setData(d);
-      })
+    btlApiFetch<{ success: true; summary: TAnalyticsSummary }>("/analytics")
+      .then((d) => setSummary(d.summary))
+      .catch((err) => console.error("[BTL Analytics Error]:", err))
       .finally(() => setLoading(false));
   }, []);
+
+  const taskChartData = summary
+    ? [
+        { status: "To Do", count: summary.tasksByStatus.TODO },
+        { status: "In Progress", count: summary.tasksByStatus.IN_PROGRESS },
+        { status: "In Review", count: summary.tasksByStatus.IN_REVIEW },
+        { status: "Completed", count: summary.tasksByStatus.COMPLETED },
+      ]
+    : [];
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
@@ -67,23 +95,26 @@ export default function ReportsPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="p-5 rounded-[22px] bg-card border border-border/40 space-y-2 shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
-            <span>Monthly Recurring Revenue</span>
+            <span>Catalog Valuation</span>
             <DollarSign className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-black text-foreground">$18,450 / mo</div>
+          <div className="text-2xl font-black text-foreground">
+            ${(summary?.catalogValue ?? 0).toLocaleString()}
+          </div>
           <p className="text-[11px] text-emerald-400 font-bold flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5" /> +14.2% from last month
+            <TrendingUp className="w-3.5 h-3.5" />
+            {summary?.productsCount ?? 0} products ({summary?.lowStockCount ?? 0} low stock)
           </p>
         </div>
 
         <div className="p-5 rounded-[22px] bg-card border border-border/40 space-y-2 shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
-            <span>Active Platform Users</span>
+            <span>Workspace Members</span>
             <Users className="w-4 h-4 text-brand" />
           </div>
-          <div className="text-2xl font-black text-foreground">1,420 Users</div>
+          <div className="text-2xl font-black text-foreground">{summary?.usersCount ?? 0} Users</div>
           <p className="text-[11px] text-brand font-bold flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5" /> +120 new users this week
+            {summary?.documentsCount ?? 0} docs · {summary?.tasksCount ?? 0} tasks
           </p>
         </div>
 
@@ -92,31 +123,37 @@ export default function ReportsPage() {
             <span>BTL Drive Quota Used</span>
             <HardDrive className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-2xl font-black text-foreground">42.5 GB</div>
-          <p className="text-[11px] text-muted-foreground font-medium">42.5% of 100 GB tier</p>
+          <div className="text-2xl font-black text-foreground">
+            {((summary?.storage.usedBytes ?? 0) / (1024 * 1024)).toFixed(2)} MB
+          </div>
+          <p className="text-[11px] text-muted-foreground font-medium">
+            {summary?.storage.percentage ?? 0}% of {summary?.storage.totalGb ?? 100} GB tier
+          </p>
         </div>
 
         <div className="p-5 rounded-[22px] bg-card border border-border/40 space-y-2 shadow-sm">
           <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
-            <span>AI Token Telemetry</span>
-            <Cpu className="w-4 h-4 text-purple-400" />
+            <span>Active API Keys</span>
+            <Key className="w-4 h-4 text-purple-400" />
           </div>
-          <div className="text-2xl font-black text-foreground">1.24 M Tokens</div>
+          <div className="text-2xl font-black text-foreground">
+            {summary?.activeApiKeysCount ?? 0} Keys
+          </div>
           <p className="text-[11px] text-purple-400 font-bold flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" /> 100% Free Gemini Tier
+            {summary?.calendarEventsCount ?? 0} scheduled events
           </p>
         </div>
       </div>
 
-      {/* Revenue & Growth Chart */}
+      {/* Tasks by Status Live Chart */}
       <div className="p-6 rounded-[24px] bg-card border border-border/40 space-y-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-foreground">MRR Revenue & Active User Growth</h3>
-            <p className="text-xs text-muted-foreground font-medium">6-month growth trajectory across all BTL products</p>
+            <h3 className="text-base font-bold text-foreground">Task Distribution by Status</h3>
+            <p className="text-xs text-muted-foreground font-medium">Live counts aggregated from BTL API v1</p>
           </div>
           <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-            +38.5% H1 Growth
+            Live Telemetry
           </span>
         </div>
 
@@ -127,16 +164,10 @@ export default function ReportsPage() {
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data?.revenueData || []}>
-                <defs>
-                  <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
+              <BarChart data={taskChartData}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
-                <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} />
+                <XAxis dataKey="status" stroke="#94a3b8" fontSize={12} />
+                <YAxis allowDecimals={false} stroke="#94a3b8" fontSize={12} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: "#0f172a",
@@ -146,8 +177,8 @@ export default function ReportsPage() {
                     fontSize: "12px",
                   }}
                 />
-                <Area type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorRev)" />
-              </AreaChart>
+                <Bar dataKey="count" fill="#3b82f6" radius={[10, 10, 0, 0]} />
+              </BarChart>
             </ResponsiveContainer>
           )}
         </div>

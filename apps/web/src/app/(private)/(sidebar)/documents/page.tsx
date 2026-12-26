@@ -20,8 +20,11 @@ import {
   User,
   X,
   Share2,
+  Trash2,
+  CheckSquare,
 } from "lucide-react";
 import { IDocument } from "@repo/db";
+import { btlApiFetch } from "@/lib/btl-api";
 
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<IDocument[]>([]);
@@ -30,18 +33,22 @@ export default function DocumentsPage() {
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [aiWorking, setAiWorking] = useState(false);
+  const [taskCreatedNotice, setTaskCreatedNotice] = useState<string | null>(null);
 
   // Form State
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
 
+  const isDirty = Boolean(
+    activeDoc && (title !== activeDoc.title || content !== activeDoc.content)
+  );
+
   const fetchDocuments = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/btl/documents");
-      const data = await res.json();
-      if (data.success && data.documents.length > 0) {
-        setDocuments(data.documents);
+      const data = await btlApiFetch<{ success: true; documents: IDocument[] }>("/documents");
+      setDocuments(data.documents);
+      if (data.documents.length > 0) {
         selectDoc(data.documents[0]);
       }
     } catch (err) {
@@ -63,7 +70,7 @@ export default function DocumentsPage() {
 
   const handleCreateNew = () => {
     const newDoc: IDocument = {
-      id: `doc-${Date.now()}`,
+      id: `temp-${Date.now()}`,
       title: "Untitled Technical Specification",
       content: "Write your technical specification, design system guidelines, or architectural draft here...",
       authorId: "usr-1",
@@ -71,6 +78,7 @@ export default function DocumentsPage() {
       status: "DRAFT",
       category: "Engineering",
       tags: ["Draft", "Spec"],
+      version: 1,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -79,32 +87,63 @@ export default function DocumentsPage() {
   };
 
   const handleSaveDoc = async () => {
-    if (!title.trim() || saving) return;
+    if (!title.trim() || saving || !activeDoc) return;
     setSaving(true);
 
     try {
-      const res = await fetch("/api/btl/documents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          content,
-          authorName: "Jashwant Rana",
-          category: activeDoc?.category || "Engineering",
-        }),
-      });
+      const isNew = activeDoc.id.startsWith("temp-");
+      const data = isNew
+        ? await btlApiFetch<{ success: true; document: IDocument }>("/documents", {
+            method: "POST",
+            body: JSON.stringify({
+              title,
+              content,
+              authorName: activeDoc.authorName || "Jashwant Rana",
+              category: activeDoc.category || "Engineering",
+              tags: activeDoc.tags || ["Draft"],
+            }),
+          })
+        : await btlApiFetch<{ success: true; document: IDocument }>(
+            `/documents/${activeDoc.id}`,
+            {
+              method: "PATCH",
+              body: JSON.stringify({
+                title,
+                content,
+                category: activeDoc.category,
+              }),
+            }
+          );
 
-      const data = await res.json();
-      if (data.success) {
-        setDocuments((prev) =>
-          prev.map((d) => (d.id === activeDoc?.id ? data.document : d))
-        );
-        setActiveDoc(data.document);
-      }
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === activeDoc.id ? data.document : d))
+      );
+      setActiveDoc(data.document);
     } catch (err) {
       console.error("Save doc error:", err);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteDoc = async () => {
+    if (!activeDoc) return;
+    const targetId = activeDoc.id;
+    const remaining = documents.filter((d) => d.id !== targetId);
+    try {
+      if (!targetId.startsWith("temp-")) {
+        await btlApiFetch(`/documents/${targetId}`, { method: "DELETE" });
+      }
+      setDocuments(remaining);
+      if (remaining.length > 0) {
+        selectDoc(remaining[0]);
+      } else {
+        setActiveDoc(null);
+        setTitle("");
+        setContent("");
+      }
+    } catch (err) {
+      console.error("Delete doc error:", err);
     }
   };
 
@@ -118,14 +157,12 @@ export default function DocumentsPage() {
     if (actionType === "expand") promptText = `Expand this technical specification with architecture details:\n\n${content}`;
 
     try {
-      const res = await fetch("/api/ai/chat", {
+      const data = await btlApiFetch<{ success: true; result: string }>("/ai/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: promptText }),
       });
 
-      const data = await res.json();
-      if (data.success && data.result) {
+      if (data.result) {
         if (actionType === "summarize") {
           setContent((prev) => `${prev}\n\n---\n### 🤖 AI Executive Summary\n${data.result}`);
         } else {
@@ -138,6 +175,56 @@ export default function DocumentsPage() {
       setAiWorking(false);
     }
   };
+
+  const handleConvertToTask = async () => {
+    if (!title.trim() || aiWorking) return;
+    setAiWorking(true);
+    setTaskCreatedNotice(null);
+    try {
+      const prompt = `Create a task ticket from this technical doc "${title}":\n${content.slice(0, 600)}`;
+      const aiData = await btlApiFetch<{
+        success: true;
+        draft: {
+          title: string;
+          description: string;
+          priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+          tags: string[];
+        };
+      }>("/ai/generate-task", {
+        method: "POST",
+        body: JSON.stringify({ prompt }),
+      });
+
+      await btlApiFetch("/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title: aiData.draft.title,
+          description: aiData.draft.description,
+          status: "TODO",
+          priority: aiData.draft.priority,
+          dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
+          tags: [...aiData.draft.tags.slice(0, 3), "From Doc"],
+        }),
+      });
+      setTaskCreatedNotice(`Created task: "${aiData.draft.title}"`);
+      setTimeout(() => setTaskCreatedNotice(null), 4000);
+    } catch (err) {
+      console.error("Convert to task error:", err);
+    } finally {
+      setAiWorking(false);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        handleSaveDoc();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const insertFormatting = (prefix: string, suffix = "") => {
     setContent((prev) => `${prev}\n${prefix}sample text${suffix}`);
@@ -169,6 +256,15 @@ export default function DocumentsPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          {activeDoc && (
+            <span className={`hidden sm:inline text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+              isDirty
+                ? "bg-amber-500/10 text-amber-500 border-amber-500/30"
+                : "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
+            }`}>
+              {saving ? "Saving…" : isDirty ? "Unsaved changes" : `Saved v${activeDoc.version}`}
+            </span>
+          )}
           <button
             type="button"
             onClick={handleCreateNew}
@@ -181,12 +277,24 @@ export default function DocumentsPage() {
           <button
             type="button"
             onClick={handleSaveDoc}
-            disabled={saving}
+            disabled={saving || !activeDoc}
             className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-brand text-primary-foreground text-xs font-bold transition-all shadow-md hover:bg-brand/90 cursor-pointer disabled:opacity-50"
           >
             {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>{saving ? "Saving..." : "Save Document"}</span>
           </button>
+
+          {activeDoc && (
+            <button
+              type="button"
+              onClick={handleDeleteDoc}
+              className="p-2 rounded-xl bg-muted/60 hover:bg-rose-500/15 hover:text-rose-500 text-muted-foreground border border-border/50 transition-all cursor-pointer"
+              title="Delete document"
+              aria-label="Delete document"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -307,8 +415,22 @@ export default function DocumentsPage() {
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>✨ Fix Grammar</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={handleConvertToTask}
+                  disabled={aiWorking}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/30 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <CheckSquare className="w-3.5 h-3.5" />
+                  <span>Convert to Task</span>
+                </button>
               </div>
             </div>
+            {taskCreatedNotice && (
+              <div className="mx-6 mt-3 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-bold text-emerald-500">
+                {taskCreatedNotice}
+              </div>
+            )}
 
             {/* Document Content Canvas */}
             <div className="flex-1 p-6 overflow-y-auto space-y-4 max-w-4xl mx-auto w-full">
@@ -333,6 +455,9 @@ export default function DocumentsPage() {
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-muted border border-border/50 font-bold">
                   {activeDoc.category}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20 font-bold">
+                  v{activeDoc.version}
                 </span>
               </div>
 

@@ -12,9 +12,12 @@ import {
   CheckCircle2,
   X,
   Search,
-  Filter,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { ITask, TTaskPriority, TTaskStatus } from "@repo/db";
+import { btlApiFetch } from "@/lib/btl-api";
 
 const columns: { id: TTaskStatus; title: string; color: string; bg: string }[] = [
   { id: "TODO", title: "To Do", color: "text-amber-400", bg: "bg-amber-500/10 border-amber-500/20" },
@@ -28,6 +31,8 @@ export default function TasksPage() {
   const [loading, setLoading] = useState(true);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState<"ALL" | TTaskPriority>("ALL");
 
   // Add Task Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -40,11 +45,8 @@ export default function TasksPage() {
   const fetchTasks = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/btl/tasks");
-      const data = await res.json();
-      if (data.success) {
-        setTasks(data.tasks);
-      }
+      const data = await btlApiFetch<{ success: true; tasks: ITask[] }>("/tasks");
+      setTasks(data.tasks);
     } catch (err) {
       console.error("[BTL Tasks Error]:", err);
     } finally {
@@ -62,30 +64,33 @@ export default function TasksPage() {
     setAiGenerating(true);
 
     try {
-      const res = await fetch("/api/ai/chat", {
+      const aiData = await btlApiFetch<{
+        success: true;
+        draft: {
+          title: string;
+          description: string;
+          priority: TTaskPriority;
+          tags: string[];
+        };
+      }>("/ai/generate-task", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: `Create a BTL Task ticket based on this prompt: "${aiPrompt}". Output formatted task details.`,
-        }),
+        body: JSON.stringify({ prompt: aiPrompt }),
       });
 
-      const data = await res.json();
-      if (data.success) {
-        const newTask: ITask = {
-          id: `task-${Date.now()}`,
-          title: aiPrompt,
-          description: data.result,
+      const created = await btlApiFetch<{ success: true; task: ITask }>("/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title: aiData.draft.title,
+          description: aiData.draft.description,
           status: "TODO",
-          priority: "HIGH",
+          priority: aiData.draft.priority,
           assigneeName: "Jashwant Rana",
-          dueDate: "2026-08-15",
-          tags: ["AI Generated", "Task Copilot"],
-          createdAt: new Date().toISOString(),
-        };
-        setTasks((prev) => [newTask, ...prev]);
-        setAiPrompt("");
-      }
+          dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
+          tags: aiData.draft.tags,
+        }),
+      });
+      setTasks((prev) => [created.task, ...prev]);
+      setAiPrompt("");
     } catch (err) {
       console.error("AI Task Generation error:", err);
     } finally {
@@ -98,9 +103,8 @@ export default function TasksPage() {
     if (!title.trim()) return;
 
     try {
-      const res = await fetch("/api/btl/tasks", {
+      const data = await btlApiFetch<{ success: true; task: ITask }>("/tasks", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
           description,
@@ -110,22 +114,41 @@ export default function TasksPage() {
         }),
       });
 
-      const data = await res.json();
-      if (data.success) {
-        setTasks((prev) => [data.task, ...prev]);
-        setTitle("");
-        setDescription("");
-        setModalOpen(false);
-      }
+      setTasks((prev) => [data.task, ...prev]);
+      setTitle("");
+      setDescription("");
+      setModalOpen(false);
     } catch (err) {
       console.error("Task submit error:", err);
     }
   };
 
-  const moveTaskStatus = (taskId: string, newStatus: TTaskStatus) => {
+  const moveTaskStatus = async (taskId: string, newStatus: TTaskStatus) => {
+    const previous = tasks;
     setTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
     );
+    try {
+      const data = await btlApiFetch<{ success: true; task: ITask }>(`/tasks/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: newStatus }),
+      });
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
+    } catch (err) {
+      console.error("Move task status error:", err);
+      setTasks(previous);
+    }
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    const previous = tasks;
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+    try {
+      await btlApiFetch(`/tasks/${taskId}`, { method: "DELETE" });
+    } catch (err) {
+      console.error("Delete task error:", err);
+      setTasks(previous);
+    }
   };
 
   const getPriorityBadge = (p: TTaskPriority) => {
@@ -140,6 +163,16 @@ export default function TasksPage() {
         return "bg-muted text-muted-foreground border-border/40";
     }
   };
+
+  const filteredTasks = tasks.filter((t) => {
+    const matchesSearch =
+      !searchQuery.trim() ||
+      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t.tags.some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesPriority = priorityFilter === "ALL" || t.priority === priorityFilter;
+    return matchesSearch && matchesPriority;
+  });
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
@@ -197,10 +230,42 @@ export default function TasksPage() {
         </button>
       </form>
 
+      {/* Search & Priority Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(["ALL", "URGENT", "HIGH", "MEDIUM", "LOW"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPriorityFilter(p)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                priorityFilter === p
+                  ? "bg-brand text-primary-foreground shadow-sm"
+                  : "bg-muted/60 text-muted-foreground hover:bg-muted border border-border/40"
+              }`}
+            >
+              {p === "ALL" ? "All Priorities" : p}
+            </button>
+          ))}
+        </div>
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter tasks or tags…"
+            className="pl-9 pr-4 py-1.5 rounded-xl bg-card border border-border/50 text-xs text-foreground focus:outline-none focus:border-brand w-56"
+          />
+        </div>
+      </div>
+
       {/* 4-Column Kanban Board */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {columns.map((col) => {
-          const colTasks = tasks.filter((t) => t.status === col.id);
+        {columns.map((col, colIndex) => {
+          const colTasks = filteredTasks.filter((t) => t.status === col.id);
+          const prevCol = colIndex > 0 ? columns[colIndex - 1] : null;
+          const nextCol = colIndex < columns.length - 1 ? columns[colIndex + 1] : null;
           return (
             <div
               key={col.id}
@@ -241,17 +306,38 @@ export default function TasksPage() {
                         >
                           {task.priority}
                         </span>
-                        <div className="flex items-center gap-1">
-                          {col.id !== "COMPLETED" && (
+                        <div className="flex items-center gap-0.5">
+                          {prevCol && (
                             <button
                               type="button"
-                              onClick={() => moveTaskStatus(task.id, "COMPLETED")}
-                              className="p-1 text-muted-foreground hover:text-emerald-400 transition-colors cursor-pointer"
-                              title="Mark Completed"
+                              onClick={() => moveTaskStatus(task.id, prevCol.id)}
+                              className="p-1 text-muted-foreground hover:text-brand transition-colors cursor-pointer"
+                              title={`Move to ${prevCol.title}`}
+                              aria-label={`Move to ${prevCol.title}`}
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <ChevronLeft className="w-3.5 h-3.5" />
                             </button>
                           )}
+                          {nextCol && (
+                            <button
+                              type="button"
+                              onClick={() => moveTaskStatus(task.id, nextCol.id)}
+                              className="p-1 text-muted-foreground hover:text-emerald-400 transition-colors cursor-pointer"
+                              title={`Move to ${nextCol.title}`}
+                              aria-label={`Move to ${nextCol.title}`}
+                            >
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTask(task.id)}
+                            className="p-1 text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer"
+                            title="Delete task"
+                            aria-label="Delete task"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 

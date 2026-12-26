@@ -18,7 +18,7 @@
     "build": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "type-check": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run type-check"
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.3"

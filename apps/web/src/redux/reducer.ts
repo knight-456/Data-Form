@@ -1,6 +1,6 @@
 import { combineReducers } from "@reduxjs/toolkit";
 
-import productSlice from "@/app/(private)/(sidebar)/product/_redux/slice";
+import productSlice from "@/app/(private)/(sidebar)/textile-orders/_redux/slice";
 
 const rootReducer = {
     product: productSlice

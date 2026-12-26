@@ -17,6 +17,10 @@
     "./seed": {
       "types": "./dist/seed.d.ts",
       "import": "./dist/seed.js"
+    },
+    "./pg": {
+      "types": "./dist/pg/client.d.ts",
+      "import": "./dist/pg/client.js"
     }
   },
   "files": [
@@ -26,9 +30,19 @@
     "build": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "type-check": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run type-check"
+    "test": "npm run type-check",
+    "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
+    "db:push": "drizzle-kit push --config=drizzle.config.ts",
+    "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
+    "db:seed": "node dist/pg/seed.js"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
   }
 }

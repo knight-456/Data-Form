@@ -151,12 +151,24 @@ export const pagesInfo = {
       userRoleEnums.company.value,
       userRoleEnums.employee.value,
     ],
+    child: {},
+  },
+  textile_orders: {
+    key: "textile_orders",
+    label: "Textile Orders",
+    path: "/textile-orders/add",
+    regex: /^\/textile-orders(\/.*)?$/,
+    role: [
+      userRoleEnums.admin.value,
+      userRoleEnums.company.value,
+      userRoleEnums.employee.value,
+    ],
     child: {
       add: {
         key: "add",
-        label: "Add Product",
-        path: "/product/add",
-        regex: /^\/product\/add$/,
+        label: "Add Order",
+        path: "/textile-orders/add",
+        regex: /^\/textile-orders\/add$/,
         role: [
           userRoleEnums.admin.value,
           userRoleEnums.company.value,

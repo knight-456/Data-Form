@@ -1,70 +1,62 @@
 "use client";
 
-import React, { useState } from "react";
-import { Calendar as CalendarIcon, Plus, ChevronLeft, ChevronRight, Clock, User, X, Check } from "lucide-react";
-
-type TEvent = {
-  id: string;
-  title: string;
-  category: "Sprint Release" | "Design Review" | "AI Maintenance" | "Client Demo";
-  date: string;
-  time: string;
-  author: string;
-};
+import React, { useState, useEffect } from "react";
+import { Calendar as CalendarIcon, Plus, Clock, User, X, Trash2 } from "lucide-react";
+import type { ICalendarEvent, TCalendarCategory } from "@repo/db";
+import { btlApiFetch } from "@/lib/btl-api";
 
 export default function CalendarPage() {
-  const [events, setEvents] = useState<TEvent[]>([
-    {
-      id: "evt-1",
-      title: "v2.5.0 BTL AI & Drive Cloud Production Release",
-      category: "Sprint Release",
-      date: "2026-07-28",
-      time: "10:00 AM",
-      author: "Jashwant Rana",
-    },
-    {
-      id: "evt-2",
-      title: "Mobile Location Deduplication Architecture Review",
-      category: "Design Review",
-      date: "2026-07-29",
-      time: "02:30 PM",
-      author: "Ashutosh Anand",
-    },
-    {
-      id: "evt-3",
-      title: "Google Gemini AI Free Tier Token Telemetry Audit",
-      category: "AI Maintenance",
-      date: "2026-07-30",
-      time: "11:00 AM",
-      author: "Jashwant Rana",
-    },
-  ]);
+  const [events, setEvents] = useState<ICalendarEvent[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<TEvent["category"]>("Sprint Release");
+  const [category, setCategory] = useState<TCalendarCategory>("Sprint Release");
   const [date, setDate] = useState("2026-07-31");
   const [time, setTime] = useState("11:00 AM");
 
-  const handleCreateEvent = (e: React.FormEvent) => {
+  useEffect(() => {
+    btlApiFetch<{ success: true; events: ICalendarEvent[] }>("/calendar")
+      .then((data) => setEvents(data.events))
+      .catch((err) => console.error("[BTL Calendar Error]:", err))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
 
-    const newEvt: TEvent = {
-      id: `evt-${Date.now()}`,
-      title,
-      category,
-      date,
-      time,
-      author: "Jashwant Rana",
-    };
-
-    setEvents((prev) => [...prev, newEvt]);
-    setTitle("");
-    setModalOpen(false);
+    try {
+      const data = await btlApiFetch<{ success: true; event: ICalendarEvent }>("/calendar", {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          category,
+          date,
+          time,
+          author: "Jashwant Rana",
+        }),
+      });
+      setEvents((prev) => [data.event, ...prev]);
+      setTitle("");
+      setModalOpen(false);
+    } catch (err) {
+      console.error("Create event error:", err);
+    }
   };
 
-  const getCategoryBadge = (cat: TEvent["category"]) => {
+  const handleDeleteEvent = async (eventId: string) => {
+    const previous = events;
+    setEvents((prev) => prev.filter((ev) => ev.id !== eventId));
+    try {
+      await btlApiFetch(`/calendar/${eventId}`, { method: "DELETE" });
+    } catch (err) {
+      console.error("Delete event error:", err);
+      setEvents(previous);
+    }
+  };
+
+  const getCategoryBadge = (cat: TCalendarCategory) => {
     switch (cat) {
       case "Sprint Release":
         return "bg-brand/10 text-brand border-brand/20";
@@ -110,31 +102,50 @@ export default function CalendarPage() {
 
       {/* Events List Grid */}
       <div className="space-y-3">
-        {events.map((evt) => (
-          <div
-            key={evt.id}
-            className="p-5 rounded-[22px] bg-card border border-border/40 hover:border-brand/40 transition-all shadow-sm flex items-center justify-between gap-4"
-          >
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span className={`text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${getCategoryBadge(evt.category)}`}>
-                  {evt.category}
-                </span>
-                <span className="text-xs font-bold text-foreground">{evt.title}</span>
-              </div>
-              <div className="flex items-center gap-4 text-xs text-muted-foreground font-semibold">
-                <div className="flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-brand" />
-                  <span>{evt.date} at {evt.time}</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <User className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>{evt.author}</span>
-                </div>
-              </div>
-            </div>
+        {loading ? (
+          <div className="p-8 text-center text-xs font-bold text-muted-foreground animate-pulse">
+            Loading BTL Calendar events...
           </div>
-        ))}
+        ) : events.length === 0 ? (
+          <div className="p-8 rounded-[22px] bg-card border border-dashed border-border/50 text-center text-xs text-muted-foreground">
+            No events scheduled yet. Click &ldquo;Schedule Event&rdquo; to add one.
+          </div>
+        ) : (
+          events.map((evt) => (
+            <div
+              key={evt.id}
+              className="p-5 rounded-[22px] bg-card border border-border/40 hover:border-brand/40 transition-all shadow-sm flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className={`text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${getCategoryBadge(evt.category)}`}>
+                    {evt.category}
+                  </span>
+                  <span className="text-xs font-bold text-foreground">{evt.title}</span>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-muted-foreground font-semibold">
+                  <div className="flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-brand" />
+                    <span>{evt.date} at {evt.time}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <User className="w-3.5 h-3.5 text-muted-foreground" />
+                    <span>{evt.author}</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDeleteEvent(evt.id)}
+                className="p-2 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                title="Delete event"
+                aria-label="Delete event"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))
+        )}
       </div>
 
       {/* ADD EVENT MODAL */}

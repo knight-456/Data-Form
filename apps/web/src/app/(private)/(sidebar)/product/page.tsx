@@ -13,8 +13,12 @@ import {
   X,
   Tag,
   ShoppingBag,
+  Trash2,
+  Download,
+  Minus,
 } from "lucide-react";
 import { IProduct, TProductStatus } from "@repo/db";
+import { btlApiFetch } from "@/lib/btl-api";
 
 export default function ProductsPage() {
   const [products, setProducts] = useState<IProduct[]>([]);
@@ -34,11 +38,8 @@ export default function ProductsPage() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/btl/products");
-      const data = await res.json();
-      if (data.success) {
-        setProducts(data.products);
-      }
+      const data = await btlApiFetch<{ success: true; products: IProduct[] }>("/products");
+      setProducts(data.products);
     } catch (err) {
       console.error("[BTL Products Error]:", err);
     } finally {
@@ -55,9 +56,8 @@ export default function ProductsPage() {
     if (!name.trim() || !sku.trim()) return;
 
     try {
-      const res = await fetch("/api/btl/products", {
+      const data = await btlApiFetch<{ success: true; product: IProduct }>("/products", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
           sku,
@@ -68,16 +68,61 @@ export default function ProductsPage() {
         }),
       });
 
-      const data = await res.json();
-      if (data.success) {
-        setProducts((prev) => [data.product, ...prev]);
-        setName("");
-        setSku("");
-        setModalOpen(false);
-      }
+      setProducts((prev) => [data.product, ...prev]);
+      setName("");
+      setSku("");
+      setModalOpen(false);
     } catch (err) {
       console.error("Create product error:", err);
     }
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    const previous = products;
+    setProducts((prev) => prev.filter((p) => p.id !== productId));
+    try {
+      await btlApiFetch(`/products/${productId}`, { method: "DELETE" });
+    } catch (err) {
+      console.error("Delete product error:", err);
+      setProducts(previous);
+    }
+  };
+
+  const handleAdjustStock = async (product: IProduct, delta: number) => {
+    const nextStock = Math.max(0, product.stock + delta);
+    try {
+      const data = await btlApiFetch<{ success: true; product: IProduct }>(
+        `/products/${product.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ stock: nextStock }),
+        }
+      );
+      setProducts((prev) => prev.map((p) => (p.id === product.id ? data.product : p)));
+    } catch (err) {
+      console.error("Adjust stock error:", err);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const header = ["ID", "Name", "SKU", "Category", "Price", "Stock", "Status"];
+    const rows = filteredProducts.map((p) => [
+      p.id,
+      `"${p.name.replace(/"/g, '""')}"`,
+      p.sku,
+      `"${p.category.replace(/"/g, '""')}"`,
+      p.price,
+      p.stock,
+      p.status,
+    ]);
+    const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `btl-products-${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const filteredProducts = products.filter((p) => {
@@ -124,14 +169,24 @@ export default function ProductsPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand text-primary-foreground font-bold text-xs shadow-lg hover:scale-105 transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Product</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-card hover:bg-muted text-foreground border border-border/60 font-bold text-xs transition-all cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand text-primary-foreground font-bold text-xs shadow-lg hover:scale-105 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Product</span>
+          </button>
+        </div>
       </div>
 
       {/* Inventory Metric Scorecards */}
@@ -206,12 +261,13 @@ export default function ProductsPage() {
               <th className="p-4">Price</th>
               <th className="p-4">Stock</th>
               <th className="p-4">Status</th>
+              <th className="p-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/30">
             {loading ? (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-xs font-bold text-muted-foreground animate-pulse">
+                <td colSpan={7} className="p-8 text-center text-xs font-bold text-muted-foreground animate-pulse">
                   Loading Products Inventory...
                 </td>
               </tr>
@@ -226,11 +282,44 @@ export default function ProductsPage() {
                 <td className="p-4 text-muted-foreground font-mono">{p.sku}</td>
                 <td className="p-4 text-muted-foreground">{p.category}</td>
                 <td className="p-4 font-bold text-foreground">${p.price}</td>
-                <td className="p-4 font-bold text-foreground">{p.stock} units</td>
+                <td className="p-4">
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustStock(p, -1)}
+                      className="p-1 rounded-md bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                      aria-label="Decrease stock"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <span className="font-bold text-foreground min-w-[3.5rem] text-center">
+                      {p.stock} units
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleAdjustStock(p, 1)}
+                      className="p-1 rounded-md bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                      aria-label="Increase stock"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </td>
                 <td className="p-4">
                   <span className={`text-[9px] font-extrabold uppercase px-2.5 py-1 rounded-full border ${getStatusBadge(p.status)}`}>
                     {p.status.replace("_", " ")}
                   </span>
+                </td>
+                <td className="p-4 text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteProduct(p.id)}
+                    className="p-1.5 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    title="Delete product"
+                    aria-label="Delete product"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </td>
               </tr>
             ))}

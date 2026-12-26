@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Bot, Send, Sparkles, X, ChevronRight, RefreshCw, Cpu, Check } from "lucide-react";
+import { Bot, Send, Sparkles, X, RefreshCw, Cpu } from "lucide-react";
+import { btlApiFetch } from "@/lib/btl-api";
 
 type TMessage = {
   id: string;
@@ -54,26 +55,28 @@ export function BtlAiAssistant() {
     setIsGenerating(true);
 
     try {
-      const res = await fetch("/api/ai/chat", {
+      const history = messages.slice(-10).map((m) => ({
+        role: m.sender === "user" ? ("user" as const) : ("model" as const),
+        content: m.text,
+      }));
+      const data = await btlApiFetch<{
+        success: true;
+        result: string;
+        source?: string;
+      }>("/ai/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: textToSend }),
+        body: JSON.stringify({ prompt: textToSend, history }),
       });
 
-      const data = await res.json();
-      if (data.success) {
-        const aiMsg: TMessage = {
-          id: `ai-${Date.now()}`,
-          sender: "ai",
-          text: data.result,
-          source: data.source,
-          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        };
-        setMessages((prev) => [...prev, aiMsg]);
-      } else {
-        throw new Error(data.error || "Failed to generate AI response");
-      }
-    } catch (err: any) {
+      const aiMsg: TMessage = {
+        id: `ai-${Date.now()}`,
+        sender: "ai",
+        text: data.result,
+        source: data.source,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+    } catch {
       const errorMsg: TMessage = {
         id: `err-${Date.now()}`,
         sender: "ai",

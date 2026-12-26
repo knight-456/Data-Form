@@ -1,110 +1,72 @@
 import { test, expect } from "@playwright/test";
 
+const API_BASE = (
+  process.env.API_URL || "http://localhost:3001/api/v1"
+).replace(/\/$/, "");
+
+const SEED_EMAIL = process.env.SEED_USER_EMAIL || "jashwant@beyondthelimits.dev";
+const SEED_PASSWORD = process.env.SEED_USER_PASSWORD || "BtlDev@2026";
+
 /**
- * BTL API Routes — E2E Integration Tests
- * Validates REST API endpoints return correct shape
+ * BTL Express API (apps/api v1) — Auth, RBAC, CRUD & Key Security Tests
  */
 
-test.describe("BTL REST API Integration Tests", () => {
-  test("GET /api/btl/documents should return documents array", async ({ request }) => {
-    const res = await request.get("/api/btl/documents");
-    expect(res.ok()).toBeTruthy();
-
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(Array.isArray(body.documents)).toBe(true);
-    expect(body.documents.length).toBeGreaterThan(0);
-
-    // Validate document shape
-    const doc = body.documents[0];
-    expect(doc).toHaveProperty("id");
-    expect(doc).toHaveProperty("title");
-    expect(doc).toHaveProperty("content");
+test.describe("BTL Express API v1 Integration Tests", () => {
+  test("unauthenticated requests to private routes return 401", async ({ request }) => {
+    const res = await request.get(`${API_BASE}/tasks`);
+    expect(res.status()).toBe(401);
   });
 
-  test("GET /api/btl/tasks should return tasks array", async ({ request }) => {
-    const res = await request.get("/api/btl/tasks");
-    expect(res.ok()).toBeTruthy();
+  test("login -> refresh -> me -> CRUD -> hashed keys -> logout", async ({ request }) => {
+    const loginRes = await request.post(`${API_BASE}/auth/login`, {
+      data: { email: SEED_EMAIL, password: SEED_PASSWORD },
+    });
+    expect(loginRes.ok()).toBeTruthy();
+    const loginBody = await loginRes.json();
+    expect(loginBody.success).toBe(true);
+    expect(loginBody.user.email).toBe(SEED_EMAIL);
 
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(Array.isArray(body.tasks)).toBe(true);
+    const meRes = await request.get(`${API_BASE}/auth/me`);
+    expect(meRes.ok()).toBeTruthy();
 
-    // Validate task shape
-    const task = body.tasks[0];
-    expect(task).toHaveProperty("id");
-    expect(task).toHaveProperty("title");
-    expect(task).toHaveProperty("status");
-    expect(task).toHaveProperty("priority");
-  });
+    const refreshRes = await request.post(`${API_BASE}/auth/refresh`);
+    expect(refreshRes.ok()).toBeTruthy();
 
-  test("GET /api/btl/products should return products array", async ({ request }) => {
-    const res = await request.get("/api/btl/products");
-    expect(res.ok()).toBeTruthy();
+    const invalidRes = await request.post(`${API_BASE}/tasks`, { data: {} });
+    expect(invalidRes.status()).toBe(400);
 
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(Array.isArray(body.products)).toBe(true);
-
-    // Validate product shape
-    const product = body.products[0];
-    expect(product).toHaveProperty("id");
-    expect(product).toHaveProperty("name");
-    expect(product).toHaveProperty("sku");
-    expect(product).toHaveProperty("price");
-    expect(product).toHaveProperty("status");
-  });
-
-  test("GET /api/btl/analytics should return metrics", async ({ request }) => {
-    const res = await request.get("/api/btl/analytics");
-    expect(res.ok()).toBeTruthy();
-
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.metrics).toHaveProperty("mrr");
-    expect(body.metrics).toHaveProperty("activeUsers");
-    expect(Array.isArray(body.revenueData)).toBe(true);
-  });
-
-  test("GET /api/btl/developers should return API keys", async ({ request }) => {
-    const res = await request.get("/api/btl/developers");
-    expect(res.ok()).toBeTruthy();
-
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(Array.isArray(body.keys)).toBe(true);
-
-    const key = body.keys[0];
-    expect(key).toHaveProperty("id");
-    expect(key).toHaveProperty("key");
-    expect(key.key).toMatch(/^btl_/);
-  });
-
-  test("POST /api/btl/tasks should create a new task", async ({ request }) => {
-    const res = await request.post("/api/btl/tasks", {
+    const createRes = await request.post(`${API_BASE}/tasks`, {
       data: {
         title: "Playwright Test Task",
         description: "Created by E2E integration test",
+        status: "TODO",
         priority: "HIGH",
         assigneeName: "E2E Bot",
         dueDate: "2026-12-31",
       },
     });
-    expect(res.ok()).toBeTruthy();
-
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.task.title).toBe("Playwright Test Task");
-  });
-
-  test("POST /api/ai/chat should return AI response", async ({ request }) => {
-    const res = await request.post("/api/ai/chat", {
-      data: { prompt: "What is BTL?" },
+    expect(createRes.status()).toBe(201);
+    const created = await createRes.json();
+    const patchRes = await request.patch(`${API_BASE}/tasks/${created.task.id}`, {
+      data: { status: "COMPLETED" },
     });
-    expect(res.ok()).toBeTruthy();
+    expect(patchRes.ok()).toBeTruthy();
+    expect((await patchRes.json()).task.status).toBe("COMPLETED");
+    expect((await request.delete(`${API_BASE}/tasks/${created.task.id}`)).ok()).toBeTruthy();
 
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(body.result).toBeTruthy();
+    const keyRes = await request.post(`${API_BASE}/developers/keys`, {
+      data: { name: "Playwright Key", environment: "TEST" },
+    });
+    expect(keyRes.status()).toBe(201);
+    const createdKey = await keyRes.json();
+    expect(createdKey.plainTextKey).toMatch(/^btl_test_sk_/);
+    expect(createdKey.key).not.toHaveProperty("keyHash");
+    expect((await request.delete(`${API_BASE}/developers/keys/${createdKey.key.id}`)).ok()).toBeTruthy();
+
+    const logoutRes = await request.post(`${API_BASE}/auth/logout`);
+    expect(logoutRes.ok()).toBeTruthy();
+
+    const afterLogout = await request.get(`${API_BASE}/auth/me`);
+    expect(afterLogout.status()).toBe(401);
   });
 });

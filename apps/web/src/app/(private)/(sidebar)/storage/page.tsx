@@ -22,10 +22,24 @@ import {
   ArrowUpRight,
   ShieldCheck,
 } from "lucide-react";
-import { TBtlFile } from "../../../api/btl/storage/route";
+import type { IStorageFile, TFileType } from "@repo/db";
+import { btlApiFetch } from "@/lib/btl-api";
+
+type TStorageUsage = {
+  usedBytes: number;
+  usedGb: number;
+  totalGb: number;
+  percentage: number;
+};
 
 export default function StoragePage() {
-  const [files, setFiles] = useState<TBtlFile[]>([]);
+  const [files, setFiles] = useState<IStorageFile[]>([]);
+  const [usage, setUsage] = useState<TStorageUsage>({
+    usedBytes: 0,
+    usedGb: 0,
+    totalGb: 100,
+    percentage: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string>("ALL");
@@ -34,25 +48,27 @@ export default function StoragePage() {
   // Upload Modal State
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadFileName, setUploadFileName] = useState("");
-  const [uploadFileType, setUploadFileType] = useState<TBtlFile["type"]>("DOCUMENT");
+  const [uploadFileType, setUploadFileType] = useState<TFileType>("DOCUMENT");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
   // Preview Drawer State
-  const [previewFile, setPreviewFile] = useState<TBtlFile | null>(null);
+  const [previewFile, setPreviewFile] = useState<IStorageFile | null>(null);
 
   // Share Link Modal State
-  const [shareFile, setShareFile] = useState<TBtlFile | null>(null);
+  const [shareFile, setShareFile] = useState<IStorageFile | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const fetchFiles = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/btl/storage");
-      const data = await res.json();
-      if (data.success) {
-        setFiles(data.files);
-      }
+      const data = await btlApiFetch<{
+        success: true;
+        files: IStorageFile[];
+        usage: TStorageUsage;
+      }>("/storage");
+      setFiles(data.files);
+      setUsage(data.usage);
     } catch (err) {
       console.error("[BTL Drive Error]:", err);
     } finally {
@@ -84,22 +100,25 @@ export default function StoragePage() {
 
     setTimeout(async () => {
       try {
-        const res = await fetch("/api/btl/storage", {
+        const sizeMb = Number((Math.random() * 5 + 1).toFixed(1));
+        const data = await btlApiFetch<{
+          success: true;
+          file: IStorageFile;
+          usage: TStorageUsage;
+        }>("/storage", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: uploadFileName,
             type: uploadFileType,
-            size: `${(Math.random() * 5 + 1).toFixed(1)} MB`,
+            size: `${sizeMb} MB`,
+            sizeBytes: Math.round(sizeMb * 1024 * 1024),
           }),
         });
 
-        const data = await res.json();
-        if (data.success) {
-          setFiles((prev) => [data.file, ...prev]);
-          setUploadFileName("");
-          setUploadModalOpen(false);
-        }
+        setFiles((prev) => [data.file, ...prev]);
+        setUsage(data.usage);
+        setUploadFileName("");
+        setUploadModalOpen(false);
       } catch (err) {
         console.error("Upload error:", err);
       } finally {
@@ -109,16 +128,46 @@ export default function StoragePage() {
     }, 1200);
   };
 
-  const copyShareLink = (file: TBtlFile) => {
+  const copyShareLink = (file: IStorageFile) => {
     navigator.clipboard.writeText(file.url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const toggleStar = (fileId: string) => {
+  const toggleStar = async (fileId: string) => {
+    const target = files.find((f) => f.id === fileId);
+    if (!target) return;
+    const nextStarred = !target.starred;
     setFiles((prev) =>
-      prev.map((f) => (f.id === fileId ? { ...f, starred: !f.starred } : f))
+      prev.map((f) => (f.id === fileId ? { ...f, starred: nextStarred } : f))
     );
+    try {
+      await btlApiFetch(`/storage/${fileId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ starred: nextStarred }),
+      });
+    } catch (err) {
+      console.error("Toggle star error:", err);
+      setFiles((prev) =>
+        prev.map((f) => (f.id === fileId ? { ...f, starred: !nextStarred } : f))
+      );
+    }
+  };
+
+  const handleDeleteFile = async (fileId: string) => {
+    const previous = files;
+    setFiles((prev) => prev.filter((f) => f.id !== fileId));
+    if (previewFile?.id === fileId) setPreviewFile(null);
+    try {
+      const data = await btlApiFetch<{ success: true; usage: TStorageUsage }>(
+        `/storage/${fileId}`,
+        { method: "DELETE" }
+      );
+      setUsage(data.usage);
+    } catch (err) {
+      console.error("Delete file error:", err);
+      setFiles(previous);
+    }
   };
 
   const filteredFiles = files.filter((f) => {
@@ -129,7 +178,7 @@ export default function StoragePage() {
     return matchesSearch && matchesType;
   });
 
-  const getFileIcon = (type: TBtlFile["type"]) => {
+  const getFileIcon = (type: TFileType) => {
     switch (type) {
       case "CODE":
         return <FileCode className="w-6 h-6 text-brand" />;
@@ -180,26 +229,20 @@ export default function StoragePage() {
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <span>Cloud Storage Quota</span>
           </div>
-          <span className="text-muted-foreground font-semibold">42.5 GB / 100 GB Used (42.5%)</span>
+          <span className="text-muted-foreground font-semibold">
+            {(usage.usedBytes / (1024 * 1024)).toFixed(2)} MB / {usage.totalGb} GB Used ({usage.percentage}%)
+          </span>
         </div>
         <div className="w-full h-3 rounded-full bg-muted overflow-hidden flex">
-          <div className="h-full bg-brand w-[25%]" title="Documents (25 GB)" />
-          <div className="h-full bg-emerald-400 w-[12.5%]" title="Images (12.5 GB)" />
-          <div className="h-full bg-amber-400 w-[5%]" title="Code Specs (5 GB)" />
+          <div
+            className="h-full bg-brand transition-all duration-300"
+            style={{ width: `${Math.min(100, Math.max(usage.usedBytes > 0 ? 1 : 0, usage.percentage))}%` }}
+            title={`Used (${usage.percentage}%)`}
+          />
         </div>
         <div className="flex items-center gap-4 text-[11px] font-semibold text-muted-foreground pt-1">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-brand" />
-            <span>Documents (25 GB)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            <span>Images (12.5 GB)</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-            <span>Code Specs (5 GB)</span>
-          </div>
+          <span>{files.length} stored files</span>
+          <span>Live usage from BTL API</span>
         </div>
       </div>
 
@@ -318,6 +361,14 @@ export default function StoragePage() {
                     aria-label="Share file"
                   >
                     <Share2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteFile(file.id)}
+                    className="p-1.5 rounded-lg hover:bg-rose-500/10 hover:text-rose-500 transition-colors cursor-pointer"
+                    aria-label="Delete file"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

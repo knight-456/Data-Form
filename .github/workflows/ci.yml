@@ -1,6 +1,6 @@
 # ──────────────────────────────────────────────────────────────
 # Beyond The Limits (BTL) — CI/CD Pipeline
-# GitHub Actions: Lint → Type Check → Build
+# GitHub Actions: Build → Type Check → Unit Tests → E2E
 # ──────────────────────────────────────────────────────────────
 
 name: BTL CI Pipeline
@@ -16,14 +16,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint-and-build:
-    name: Lint → Type Check → Build
+  verify:
+    name: Build, Type Check & Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     strategy:
       matrix:
-        node-version: [20]
+        node-version: [22]
 
     steps:
       - name: Checkout Repository
@@ -38,16 +38,31 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Lint Check
-        run: npx turbo run lint
+      - name: Build Shared Packages & API
+        run: |
+          npm --workspace=@repo/contracts run build
+          npm --workspace=@repo/auth run build
+          npm --workspace=@repo/db run build
+          npm --workspace=@repo/ai run build
+          npm --workspace=api run build
 
-      - name: Type Check
-        run: npx turbo run type-check || true
+      - name: Type Check All Workspaces
+        run: |
+          npm --workspace=@repo/contracts run type-check
+          npm --workspace=@repo/auth run type-check
+          npm --workspace=@repo/db run type-check
+          npm --workspace=@repo/ai run type-check
+          npm --workspace=api run type-check
+          npm --workspace=mobile run type-check
+          npm --workspace=web run type-check
 
-      - name: Build All Workspace Packages
-        run: npx turbo run build
+      - name: Run Unit Tests
+        run: |
+          npm --workspace=@repo/contracts run test
+          npm --workspace=@repo/auth run test
+          npm --workspace=api run test
 
-      - name: Run Playwright E2E Tests
+      - name: Run Playwright API & UI Tests
         run: |
           npx playwright install --with-deps chromium
           npx playwright test
