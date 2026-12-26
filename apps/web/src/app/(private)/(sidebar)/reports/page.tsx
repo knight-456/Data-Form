@@ -1,159 +1,156 @@
 "use client";
 
+import React, { useState, useEffect } from "react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { toast } from "react-hot-toast";
-import { Button } from "@/components/ui/button";
+  BarChart3,
+  TrendingUp,
+  Users,
+  DollarSign,
+  HardDrive,
+  Cpu,
+  Sparkles,
+  ArrowUpRight,
+  ShieldCheck,
+  Calendar,
+} from "lucide-react";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Download, Calendar as CalendarIcon } from "lucide-react";
-import {
-  Bar,
-  BarChart,
   ResponsiveContainer,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   Tooltip,
+  CartesianGrid,
 } from "recharts";
 
-const data = [
-  { name: "Mon", visitors: 400, sales: 240, amt: 2400 },
-  { name: "Tue", visitors: 300, sales: 139, amt: 2210 },
-  { name: "Wed", visitors: 200, sales: 980, amt: 2290 },
-  { name: "Thu", visitors: 278, sales: 390, amt: 2000 },
-  { name: "Fri", visitors: 189, sales: 480, amt: 2181 },
-  { name: "Sat", visitors: 239, sales: 380, amt: 2500 },
-  { name: "Sun", visitors: 349, sales: 430, amt: 2100 },
-];
-
 export default function ReportsPage() {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/btl/analytics")
+      .then((res) => res.json())
+      .then((d) => {
+        if (d.success) setData(d);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
   return (
-    <div className="flex-1 space-y-4 p-8 pt-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-bold tracking-tight">
-          Analytics & Reports
-        </h2>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            className="gap-2"
-            onClick={() => toast("Date range updated: Last 7 Days")}
-          >
-            <CalendarIcon className="h-4 w-4" />
-            <span>Last 7 Days</span>
-          </Button>
-          <Button
-            onClick={() => toast.success("Report downloaded successfully!")}
-          >
-            <Download className="mr-2 h-4 w-4" /> Export CSV
-          </Button>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-6 rounded-[28px] bg-gradient-to-r from-brand/10 via-muted/40 to-indigo-950/20 border border-border/60 shadow-md">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-brand text-primary-foreground flex items-center justify-center font-black shadow-lg shrink-0">
+            <BarChart3 className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
+              BTL Analytics Suite
+              <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-brand/20 text-brand border border-brand/30">
+                Business Intelligence
+              </span>
+            </h1>
+            <p className="text-xs font-medium text-muted-foreground mt-0.5">
+              Real-time MRR revenue growth, active workspace users & AI token telemetry
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-card border border-border/50 text-xs font-bold text-muted-foreground">
+          <Calendar className="w-4 h-4 text-brand" />
+          <span>H1 2026 Telemetry</span>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">$45,231.89</div>
-            <p className="text-xs text-muted-foreground">
-              +20.1% from last month
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Subscriptions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">+2350</div>
-            <p className="text-xs text-muted-foreground">
-              +180.1% from last month
-            </p>
-          </CardContent>
-        </Card>
+      {/* Analytics Scorecards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="p-5 rounded-[22px] bg-card border border-border/40 space-y-2 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
+            <span>Monthly Recurring Revenue</span>
+            <DollarSign className="w-4 h-4 text-emerald-400" />
+          </div>
+          <div className="text-2xl font-black text-foreground">$18,450 / mo</div>
+          <p className="text-[11px] text-emerald-400 font-bold flex items-center gap-1">
+            <TrendingUp className="w-3.5 h-3.5" /> +14.2% from last month
+          </p>
+        </div>
+
+        <div className="p-5 rounded-[22px] bg-card border border-border/40 space-y-2 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
+            <span>Active Platform Users</span>
+            <Users className="w-4 h-4 text-brand" />
+          </div>
+          <div className="text-2xl font-black text-foreground">1,420 Users</div>
+          <p className="text-[11px] text-brand font-bold flex items-center gap-1">
+            <TrendingUp className="w-3.5 h-3.5" /> +120 new users this week
+          </p>
+        </div>
+
+        <div className="p-5 rounded-[22px] bg-card border border-border/40 space-y-2 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
+            <span>BTL Drive Quota Used</span>
+            <HardDrive className="w-4 h-4 text-amber-400" />
+          </div>
+          <div className="text-2xl font-black text-foreground">42.5 GB</div>
+          <p className="text-[11px] text-muted-foreground font-medium">42.5% of 100 GB tier</p>
+        </div>
+
+        <div className="p-5 rounded-[22px] bg-card border border-border/40 space-y-2 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
+            <span>AI Token Telemetry</span>
+            <Cpu className="w-4 h-4 text-purple-400" />
+          </div>
+          <div className="text-2xl font-black text-foreground">1.24 M Tokens</div>
+          <p className="text-[11px] text-purple-400 font-bold flex items-center gap-1">
+            <Sparkles className="w-3.5 h-3.5" /> 100% Free Gemini Tier
+          </p>
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-7">
-        <Card className="col-span-4">
-          <CardHeader>
-            <CardTitle>Revenue Overview</CardTitle>
-          </CardHeader>
-          <CardContent className="pl-2">
-            <ResponsiveContainer width="100%" height={350}>
-              <BarChart data={data}>
-                <XAxis
-                  dataKey="name"
-                  stroke="#888888"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  stroke="#888888"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(value) => `$${value}`}
-                />
+      {/* Revenue & Growth Chart */}
+      <div className="p-6 rounded-[24px] bg-card border border-border/40 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-foreground">MRR Revenue & Active User Growth</h3>
+            <p className="text-xs text-muted-foreground font-medium">6-month growth trajectory across all BTL products</p>
+          </div>
+          <span className="text-xs font-extrabold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
+            +38.5% H1 Growth
+          </span>
+        </div>
+
+        <div className="h-72 w-full pt-4">
+          {loading ? (
+            <div className="h-full flex items-center justify-center text-xs font-bold text-muted-foreground animate-pulse">
+              Loading chart telemetry...
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data?.revenueData || []}>
+                <defs>
+                  <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
+                <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} />
+                <YAxis stroke="#94a3b8" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    background: "hsl(var(--background))",
-                    border: "1px solid hsl(var(--border))",
+                    backgroundColor: "#0f172a",
+                    borderColor: "#1e293b",
+                    borderRadius: "16px",
+                    color: "#fff",
+                    fontSize: "12px",
                   }}
-                  labelStyle={{ color: "hsl(var(--foreground))" }}
                 />
-                <Bar
-                  dataKey="sales"
-                  fill="currentColor"
-                  radius={[4, 4, 0, 0]}
-                  className="fill-primary"
-                />
-              </BarChart>
+                <Area type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorRev)" />
+              </AreaChart>
             </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card className="col-span-3">
-          <CardHeader>
-            <CardTitle>Metric Breakdown</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium leading-none">User Churn</p>
-                  <p className="text-sm text-muted-foreground">
-                    Rate of discontinued subs
-                  </p>
-                </div>
-                <div className="text-red-500 font-bold">2.4%</div>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium leading-none">
-                    User Retention
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Active &gt; 3 months
-                  </p>
-                </div>
-                <div className="text-green-500 font-bold">88.2%</div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,24 +1,46 @@
-const CACHE_NAME = "jashwant-portfolio-cache-v1";
+const CACHE_NAME = "jashwant-portfolio-cache-v2";
+
+const IS_LOCALHOST =
+  self.location.hostname === "localhost" ||
+  self.location.hostname === "127.0.0.1" ||
+  self.location.hostname === "[::1]" ||
+  self.location.hostname.endsWith(".local");
 
 const PRECACHE_ASSETS = [
-  "/portfolio",
   "/manifest.json",
   "/resume/jashwant_photo.webp",
   "/resume/JASHWANT_RANA_2026-07-07.pdf",
 ];
 
-// Service Worker Install - Pre-cache critical portfolio static assets
+// Service Worker Install
 self.addEventListener("install", (event) => {
+  if (IS_LOCALHOST) {
+    self.skipWaiting();
+    return;
+  }
+
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .catch(() => {})
       .then(() => self.skipWaiting())
   );
 });
 
-// Service Worker Activate - Cleanup stale caches
+// Service Worker Activate - Purge stale caches (and self-unregister on localhost)
 self.addEventListener("activate", (event) => {
+  if (IS_LOCALHOST) {
+    event.waitUntil(
+      caches
+        .keys()
+        .then((cacheNames) => Promise.all(cacheNames.map((name) => caches.delete(name))))
+        .then(() => self.registration.unregister())
+        .then(() => self.clients.claim())
+    );
+    return;
+  }
+
   event.waitUntil(
     caches
       .keys()
@@ -35,45 +57,54 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Fetch Interceptor - Stale-while-revalidate / Cache-first fallback for offline access
+// Fetch Interceptor - Never intercept localhost, Next.js internals, APIs, or HTML navigations
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
+  if (IS_LOCALHOST || event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // Bypass Next.js development HMR, Webpack hot updates, and dev server sockets
+  // Never intercept Next.js runtime/chunks/HMR, APIs, service worker, or page navigations
   if (
-    url.pathname.includes("_next/webpack-hmr") ||
+    event.request.mode === "navigate" ||
+    url.pathname.startsWith("/_next/") ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/sw.js" ||
     url.pathname.includes("hot-update") ||
     url.pathname.includes("on-demand-entries") ||
-    url.search.includes("ts=")
+    url.search.includes("ts=") ||
+    url.search.includes("_rsc=")
   ) {
     return;
   }
 
-  // Focus on static assets and production caching
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) => {
-        return cache.match(event.request).then((cachedResponse) => {
-          const fetchPromise = fetch(event.request)
-            .then((networkResponse) => {
-              if (
-                networkResponse &&
-                networkResponse.status === 200 &&
-                networkResponse.type === "basic"
-              ) {
-                cache.put(event.request, networkResponse.clone());
-              }
-              return networkResponse;
-            })
-            .catch(() => {
-              return cachedResponse;
-            });
+  // Only cache static media/document assets
+  const isStaticAsset =
+    url.pathname.startsWith("/resume/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname === "/manifest.json" ||
+    /\.(?:png|jpg|jpeg|webp|svg|ico|pdf|woff2?)$/i.test(url.pathname);
 
-          return cachedResponse || fetchPromise;
-        });
+  if (!isStaticAsset) return;
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(event.request).then((cachedResponse) => {
+        const fetchPromise = fetch(event.request)
+          .then((networkResponse) => {
+            if (
+              networkResponse &&
+              networkResponse.status === 200 &&
+              networkResponse.type === "basic"
+            ) {
+              cache.put(event.request, networkResponse.clone());
+            }
+            return networkResponse;
+          })
+          .catch(() => cachedResponse);
+
+        return cachedResponse || fetchPromise;
       })
-    );
-  }
+    )
+  );
 });

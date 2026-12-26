@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 import { Download, Moon, Sun, UserRound, Sparkles, Menu, X } from "lucide-react";
 import { useTheme } from "next-themes";
 import { navItems, profile, RESUME_URL } from "../data";
+import { BtlAppSwitcher } from "../../../components/btl-app-switcher";
+import { BtlNotificationCenter } from "../../../components/btl-notification-center";
+import { BtlCommandPalette } from "../../../components/btl-command-palette";
 
 export function Header({ scrollToSection }: { scrollToSection: (id: string) => void }) {
   const { theme, setTheme } = useTheme();
@@ -179,6 +182,15 @@ export function Header({ scrollToSection }: { scrollToSection: (id: string) => v
               );
             })}
           </div>
+
+          {/* BTL Global Command Palette (Ctrl+K) */}
+          <BtlCommandPalette />
+
+          {/* Google-Style BTL 9-Dot App Switcher */}
+          <BtlAppSwitcher />
+
+          {/* BTL Notification Center Bell */}
+          <BtlNotificationCenter />
 
           {/* Download Resume Button */}
           <a

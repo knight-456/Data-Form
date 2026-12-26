@@ -141,6 +141,43 @@ export const pagesInfo = {
     ],
     child: {},
   },
+  product: {
+    key: "product",
+    label: "Products",
+    path: "/product",
+    regex: /^\/product$/,
+    role: [
+      userRoleEnums.admin.value,
+      userRoleEnums.company.value,
+      userRoleEnums.employee.value,
+    ],
+    child: {
+      add: {
+        key: "add",
+        label: "Add Product",
+        path: "/product/add",
+        regex: /^\/product\/add$/,
+        role: [
+          userRoleEnums.admin.value,
+          userRoleEnums.company.value,
+          userRoleEnums.employee.value,
+        ],
+        child: {},
+      },
+    },
+  },
+  theme: {
+    key: "theme",
+    label: "Theme",
+    path: "/theme",
+    regex: /^\/theme$/,
+    role: [
+      userRoleEnums.admin.value,
+      userRoleEnums.company.value,
+      userRoleEnums.employee.value,
+    ],
+    child: {},
+  },
   team: {
     key: "team",
     label: "Team",

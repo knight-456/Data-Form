@@ -11,6 +11,8 @@
     "test": "npm run type-check"
   },
   "dependencies": {
+    "@repo/ai": "*",
+    "@repo/db": "*",
     "@hookform/resolvers": "^3.10.0",
     "@radix-ui/react-accordion": "^1.1.2",
     "@radix-ui/react-alert-dialog": "^1.1.6",

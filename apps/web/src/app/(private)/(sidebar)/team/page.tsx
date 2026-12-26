@@ -1,253 +1,189 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Search, Plus, Mail, MoreHorizontal } from "lucide-react";
-import { toast } from "react-hot-toast";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
-const initialMembers = [
-  {
-    id: 1,
-    name: "Olivia Martin",
-    email: "olivia.martin@email.com",
-    role: "Owner",
-    status: "Active",
-    avatar: "/avatars/01.png",
-  },
-  {
-    id: 2,
-    name: "Jackson Lee",
-    email: "jackson.lee@email.com",
-    role: "Admin",
-    status: "Active",
-    avatar: "/avatars/02.png",
-  },
-  {
-    id: 3,
-    name: "Isabella Nguyen",
-    email: "isabella.nguyen@email.com",
-    role: "Member",
-    status: "Active",
-    avatar: "/avatars/03.png",
-  },
-  {
-    id: 4,
-    name: "William Kim",
-    email: "will@email.com",
-    role: "Viewer",
-    status: "Pending",
-    avatar: "/avatars/04.png",
-  },
-];
+import { Users, UserPlus, Shield, Mail, Check, X, Search, Lock } from "lucide-react";
+import { initialUsers, IUser, TUserRole } from "@repo/db";
 
 export default function TeamPage() {
-  const [members, setMembers] = useState(initialMembers);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [users, setUsers] = useState<IUser[]>(initialUsers);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<TUserRole>("DEVELOPER");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const handleInvite = (e: React.FormEvent) => {
+  const handleInviteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Invitation sent to user!");
-    setInviteOpen(false);
+    if (!inviteEmail.trim()) return;
+
+    const newUser: IUser = {
+      id: `usr-${Date.now()}`,
+      email: inviteEmail,
+      name: inviteEmail.split("@")[0],
+      role: inviteRole,
+      createdAt: new Date().toISOString(),
+    };
+
+    setUsers((prev) => [...prev, newUser]);
+    setInviteEmail("");
+    setInviteModalOpen(false);
   };
 
+  const getRoleBadge = (r: TUserRole) => {
+    switch (r) {
+      case "ADMIN":
+        return "bg-brand/10 text-brand border-brand/20";
+      case "DEVELOPER":
+        return "bg-purple-500/10 text-purple-400 border-purple-500/20";
+      case "MEMBER":
+        return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+      default:
+        return "bg-muted text-muted-foreground border-border/40";
+    }
+  };
+
+  const filteredUsers = users.filter(
+    (u) =>
+      u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      u.email.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
-    <div className="flex-1 space-y-4 p-8 pt-6">
-      <div className="flex items-center justify-between space-y-2">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Team</h2>
-          <p className="text-muted-foreground">
-            Manage your team members and their roles.
-          </p>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-6 rounded-[28px] bg-gradient-to-r from-brand/10 via-muted/40 to-indigo-950/20 border border-border/60 shadow-md">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-brand text-primary-foreground flex items-center justify-center font-black shadow-lg shrink-0">
+            <Users className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
+              BTL Team & Permissions
+              <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-brand/20 text-brand border border-brand/30">
+                RBAC Multi-Tenant
+              </span>
+            </h1>
+            <p className="text-xs font-medium text-muted-foreground mt-0.5">
+              Manage organization members, role permissions & developer access controls
+            </p>
+          </div>
         </div>
-        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" /> Invite Member
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Invite Teammate</DialogTitle>
-              <DialogDescription>
-                invite a new member to your team. They will receive an email to
-                join.
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleInvite} className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="colleague@example.com"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="role">Role</Label>
-                <Select defaultValue="member">
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="member">Member</SelectItem>
-                    <SelectItem value="viewer">Viewer</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <DialogFooter>
-                <Button type="submit">Send Invitation</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+
+        <button
+          type="button"
+          onClick={() => setInviteModalOpen(true)}
+          className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand text-primary-foreground font-bold text-xs shadow-lg hover:scale-105 transition-all cursor-pointer"
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>Invite Member</span>
+        </button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Members</CardTitle>
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder="Search members..."
-                  className="pl-8 w-[250px]"
+      {/* Filter Bar */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="relative w-72">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search member name or email..."
+            className="w-full pl-9 pr-4 py-2 rounded-xl bg-card border border-border/50 text-xs font-medium text-foreground focus:outline-none focus:border-brand"
+          />
+        </div>
+
+        <div className="text-xs font-bold text-muted-foreground">
+          Showing {filteredUsers.length} active workspace members
+        </div>
+      </div>
+
+      {/* Members Directory Table */}
+      <div className="rounded-[22px] bg-card border border-border/40 overflow-hidden shadow-sm">
+        <table className="w-full text-left text-xs font-medium">
+          <thead className="bg-muted/40 border-b border-border/40 text-muted-foreground font-bold">
+            <tr>
+              <th className="p-4">Member</th>
+              <th className="p-4">Email</th>
+              <th className="p-4">Role</th>
+              <th className="p-4">Joined</th>
+              <th className="p-4 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/30">
+            {filteredUsers.map((u) => (
+              <tr key={u.id} className="hover:bg-muted/30 transition-colors">
+                <td className="p-4 font-bold text-foreground flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-brand/20 text-brand font-black flex items-center justify-center text-xs">
+                    {u.name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <span>{u.name}</span>
+                </td>
+                <td className="p-4 text-muted-foreground">{u.email}</td>
+                <td className="p-4">
+                  <span className={`text-[9px] font-extrabold uppercase px-2.5 py-1 rounded-full border ${getRoleBadge(u.role)}`}>
+                    {u.role}
+                  </span>
+                </td>
+                <td className="p-4 text-muted-foreground">{u.createdAt.split("T")[0]}</td>
+                <td className="p-4 text-right">
+                  <span className="text-[10px] font-bold text-emerald-400">Active</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* INVITE MEMBER MODAL */}
+      {inviteModalOpen && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setInviteModalOpen(false)} />
+          <div className="relative z-10 w-full max-w-md bg-card border border-border/80 rounded-[28px] p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border/40 pb-3">
+              <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-brand" /> Invite Team Member
+              </h3>
+              <button type="button" onClick={() => setInviteModalOpen(false)}>
+                <X className="w-5 h-5 text-muted-foreground hover:text-foreground" />
+              </button>
+            </div>
+
+            <form onSubmit={handleInviteSubmit} className="space-y-3 text-xs font-medium">
+              <div>
+                <label className="block text-muted-foreground uppercase font-bold mb-1">Email Address:</label>
+                <input
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="colleague@beyondthelimits.dev"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-foreground focus:outline-none focus:border-brand"
                 />
               </div>
-            </div>
+
+              <div>
+                <label className="block text-muted-foreground uppercase font-bold mb-1">Assign Role:</label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as any)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-foreground focus:outline-none focus:border-brand"
+                >
+                  <option value="ADMIN">Admin (Full Control)</option>
+                  <option value="DEVELOPER">Developer (API & Code Specs)</option>
+                  <option value="MEMBER">Member (Docs & Tasks)</option>
+                  <option value="VIEWER">Viewer (Read-Only)</option>
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-brand text-primary-foreground font-bold hover:bg-brand/90 transition-all cursor-pointer shadow-md mt-2"
+              >
+                Send Workspace Invitation
+              </button>
+            </form>
           </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarImage src={member.avatar} />
-                        <AvatarFallback>
-                          {member.name
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <div className="font-medium">{member.name}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {member.email}
-                        </div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Select
-                      defaultValue={member.role.toLowerCase()}
-                      onValueChange={(v) =>
-                        toast.success(`Role updated to ${v}`)
-                      }
-                    >
-                      <SelectTrigger className="w-[110px] h-8">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="owner">Owner</SelectItem>
-                        <SelectItem value="admin">Admin</SelectItem>
-                        <SelectItem value="member">Member</SelectItem>
-                        <SelectItem value="viewer">Viewer</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        member.status === "Active" ? "default" : "secondary"
-                      }
-                    >
-                      {member.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          onClick={() => toast.success("Invitation resent")}
-                        >
-                          Resend Invitation
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onClick={() => toast.success("Member removed")}
-                        >
-                          Remove Member
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   );
 }

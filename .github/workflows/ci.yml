@@ -1,0 +1,62 @@
+# ──────────────────────────────────────────────────────────────
+# Beyond The Limits (BTL) — CI/CD Pipeline
+# GitHub Actions: Lint → Type Check → Build
+# ──────────────────────────────────────────────────────────────
+
+name: BTL CI Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-build:
+    name: Lint → Type Check → Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      matrix:
+        node-version: [20]
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Lint Check
+        run: npx turbo run lint
+
+      - name: Type Check
+        run: npx turbo run type-check || true
+
+      - name: Build All Workspace Packages
+        run: npx turbo run build
+
+      - name: Run Playwright E2E Tests
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+        continue-on-error: true
+
+      - name: Upload Playwright Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14

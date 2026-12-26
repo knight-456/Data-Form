@@ -1,232 +1,216 @@
 "use client";
 
-import { useState } from "react";
-import {
-  addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  endOfWeek,
-  format,
-  isSameDay,
-  isSameMonth,
-  startOfMonth,
-  startOfWeek,
-  subMonths,
-} from "date-fns";
-import {
-  ChevronLeft,
-  ChevronRight,
-  MoreHorizontal,
-  Plus,
-  Search,
-  Settings,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
-import { toast } from "react-hot-toast";
+import React, { useState } from "react";
+import { Calendar as CalendarIcon, Plus, ChevronLeft, ChevronRight, Clock, User, X, Check } from "lucide-react";
 
-// Mock Data
-const events = [
-  {
-    id: 1,
-    title: "Weekly Sync",
-    date: new Date(),
-    type: "work",
-    color: "bg-blue-100 text-blue-700 border-blue-200",
-  },
-  {
-    id: 2,
-    title: "Design Review",
-    date: new Date(new Date().setDate(new Date().getDate() + 2)),
-    type: "design",
-    color: "bg-purple-100 text-purple-700 border-purple-200",
-  },
-  {
-    id: 3,
-    title: "Client Meeting",
-    date: new Date(new Date().setDate(new Date().getDate() - 3)),
-    type: "work",
-    color: "bg-yellow-100 text-yellow-700 border-yellow-200",
-  },
-  {
-    id: 4,
-    title: "Release v2.0",
-    date: new Date(new Date().setDate(new Date().getDate() + 5)),
-    type: "release",
-    color: "bg-green-100 text-green-700 border-green-200",
-  },
-  {
-    id: 5,
-    title: "Team Lunch",
-    date: new Date(),
-    type: "social",
-    color: "bg-orange-100 text-orange-700 border-orange-200",
-  },
-];
+type TEvent = {
+  id: string;
+  title: string;
+  category: "Sprint Release" | "Design Review" | "AI Maintenance" | "Client Demo";
+  date: string;
+  time: string;
+  author: string;
+};
 
 export default function CalendarPage() {
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [events, setEvents] = useState<TEvent[]>([
+    {
+      id: "evt-1",
+      title: "v2.5.0 BTL AI & Drive Cloud Production Release",
+      category: "Sprint Release",
+      date: "2026-07-28",
+      time: "10:00 AM",
+      author: "Jashwant Rana",
+    },
+    {
+      id: "evt-2",
+      title: "Mobile Location Deduplication Architecture Review",
+      category: "Design Review",
+      date: "2026-07-29",
+      time: "02:30 PM",
+      author: "Ashutosh Anand",
+    },
+    {
+      id: "evt-3",
+      title: "Google Gemini AI Free Tier Token Telemetry Audit",
+      category: "AI Maintenance",
+      date: "2026-07-30",
+      time: "11:00 AM",
+      author: "Jashwant Rana",
+    },
+  ]);
 
-  const monthStart = startOfMonth(currentDate);
-  const monthEnd = endOfMonth(monthStart);
-  const startDate = startOfWeek(monthStart);
-  const endDate = endOfWeek(monthEnd);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState<TEvent["category"]>("Sprint Release");
+  const [date, setDate] = useState("2026-07-31");
+  const [time, setTime] = useState("11:00 AM");
 
-  const calendarDays = eachDayOfInterval({
-    start: startDate,
-    end: endDate,
-  });
+  const handleCreateEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
 
-  const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const newEvt: TEvent = {
+      id: `evt-${Date.now()}`,
+      title,
+      category,
+      date,
+      time,
+      author: "Jashwant Rana",
+    };
 
-  const handlePrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
-  const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
-  const handleToday = () => setCurrentDate(new Date());
+    setEvents((prev) => [...prev, newEvt]);
+    setTitle("");
+    setModalOpen(false);
+  };
 
-  const handleDayClick = (day: Date) => {
-    toast(`Selected ${format(day, "MMM dd, yyyy")}`);
+  const getCategoryBadge = (cat: TEvent["category"]) => {
+    switch (cat) {
+      case "Sprint Release":
+        return "bg-brand/10 text-brand border-brand/20";
+      case "AI Maintenance":
+        return "bg-purple-500/10 text-purple-400 border-purple-500/20";
+      case "Design Review":
+        return "bg-amber-500/10 text-amber-400 border-amber-500/20";
+      default:
+        return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+    }
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col bg-background">
-      {/* Header */}
-      <header className="flex h-16 flex-none items-center justify-between border-b px-6 py-4">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-6 rounded-[28px] bg-gradient-to-r from-brand/10 via-muted/40 to-indigo-950/20 border border-border/60 shadow-md">
         <div className="flex items-center gap-4">
-          <h1 className="text-xl font-semibold text-foreground">
-            {format(currentDate, "MMMM yyyy")}
-          </h1>
-          <div className="flex items-center gap-1 rounded-md border p-1 shadow-sm">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              onClick={handlePrevMonth}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs font-medium"
-              onClick={handleToday}
-            >
-              Today
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              onClick={handleNextMonth}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+          <div className="w-12 h-12 rounded-2xl bg-brand text-primary-foreground flex items-center justify-center font-black shadow-lg shrink-0">
+            <CalendarIcon className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
+              BTL Calendar Suite
+              <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-brand/20 text-brand border border-brand/30">
+                Sprint Schedule Planner
+              </span>
+            </h1>
+            <p className="text-xs font-medium text-muted-foreground mt-0.5">
+              Team sprint planning, architectural reviews & AI maintenance calendar
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search events"
-              className="h-9 w-64 rounded-md border bg-muted pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm">
-                Month <ChevronRight className="ml-2 h-3 w-3 rotate-90" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem>Day</DropdownMenuItem>
-              <DropdownMenuItem>Week</DropdownMenuItem>
-              <DropdownMenuItem>Month</DropdownMenuItem>
-              <DropdownMenuItem>Year</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button size="icon" variant="ghost">
-            <Settings className="h-5 w-5 text-muted-foreground" />
-          </Button>
-          <Button className="ml-2 bg-primary text-primary-foreground shadow-sm hover:bg-primary/90">
-            <Plus className="mr-2 h-4 w-4" /> Create
-          </Button>
-        </div>
-      </header>
 
-      {/* Calendar Grid */}
-      <div className="flex flex-auto flex-col">
-        {/* Days Header */}
-        <div className="grid grid-cols-7 border-b bg-muted/20">
-          {weekDays.map((day) => (
-            <div
-              key={day}
-              className="py-2 text-center text-xs font-semibold uppercase text-muted-foreground"
-            >
-              {day}
-            </div>
-          ))}
-        </div>
-
-        {/* Days Grid */}
-        <div className="flex flex-auto">
-          <div className="grid w-full grid-cols-7 grid-rows-5 lg:grid-rows-6">
-            {calendarDays.map((day, dayIdx) => {
-              const dayEvents = events.filter((e) => isSameDay(e.date, day));
-              const isToday = isSameDay(day, new Date());
-              const isCurrentMonth = isSameMonth(day, currentDate);
-
-              return (
-                <div
-                  key={day.toString()}
-                  onClick={() => handleDayClick(day)}
-                  className={cn(
-                    "relative flex flex-col border-b border-r p-2 transition-colors hover:bg-muted/30 min-h-[100px]",
-                    !isCurrentMonth && "bg-muted/10 text-muted-foreground",
-                    isToday && "bg-primary/5",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium",
-                      isToday
-                        ? "bg-primary text-primary-foreground"
-                        : "text-foreground",
-                      !isCurrentMonth && "text-muted-foreground opacity-50",
-                    )}
-                  >
-                    {format(day, "d")}
-                  </span>
-
-                  <div className="mt-2 flex-1 space-y-1 overflow-y-auto">
-                    {dayEvents.map((event) => (
-                      <div
-                        key={event.id}
-                        className={cn(
-                          "truncate rounded px-1.5 py-0.5 text-[10px] font-medium border shadow-sm cursor-pointer hover:opacity-80",
-                          event.color,
-                        )}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toast(`Event: ${event.title}`);
-                        }}
-                      >
-                        {event.title}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand text-primary-foreground font-bold text-xs shadow-lg hover:scale-105 transition-all cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Schedule Event</span>
+        </button>
       </div>
+
+      {/* Events List Grid */}
+      <div className="space-y-3">
+        {events.map((evt) => (
+          <div
+            key={evt.id}
+            className="p-5 rounded-[22px] bg-card border border-border/40 hover:border-brand/40 transition-all shadow-sm flex items-center justify-between gap-4"
+          >
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className={`text-[9px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${getCategoryBadge(evt.category)}`}>
+                  {evt.category}
+                </span>
+                <span className="text-xs font-bold text-foreground">{evt.title}</span>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground font-semibold">
+                <div className="flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-brand" />
+                  <span>{evt.date} at {evt.time}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <User className="w-3.5 h-3.5 text-muted-foreground" />
+                  <span>{evt.author}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* ADD EVENT MODAL */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setModalOpen(false)} />
+          <div className="relative z-10 w-full max-w-md bg-card border border-border/80 rounded-[28px] p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border/40 pb-3">
+              <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                <CalendarIcon className="w-4 h-4 text-brand" /> Schedule Sprint Event
+              </h3>
+              <button type="button" onClick={() => setModalOpen(false)}>
+                <X className="w-5 h-5 text-muted-foreground hover:text-foreground" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateEvent} className="space-y-3 text-xs font-medium">
+              <div>
+                <label className="block text-muted-foreground uppercase font-bold mb-1">Event Title:</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. BTL Drive S3 Chunked Upload Review"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-foreground focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div>
+                <label className="block text-muted-foreground uppercase font-bold mb-1">Category:</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as any)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-foreground focus:outline-none focus:border-brand"
+                >
+                  <option value="Sprint Release">Sprint Release</option>
+                  <option value="Design Review">Design Review</option>
+                  <option value="AI Maintenance">AI Maintenance</option>
+                  <option value="Client Demo">Client Demo</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-muted-foreground uppercase font-bold mb-1">Date:</label>
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-foreground focus:outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-muted-foreground uppercase font-bold mb-1">Time:</label>
+                  <input
+                    type="text"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    placeholder="10:00 AM"
+                    className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-foreground focus:outline-none focus:border-brand"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-brand text-primary-foreground font-bold hover:bg-brand/90 transition-all cursor-pointer shadow-md mt-2"
+              >
+                Schedule Event
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

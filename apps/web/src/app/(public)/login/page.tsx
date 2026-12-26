@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Rocket, ArrowRight, Mail, Lock } from 'lucide-react';
 
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,6 +17,7 @@ const LoginPage = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const { login } = useAuth();
+    const router = useRouter();
 
     const handleLogin = (e: React.FormEvent) => {
         e.preventDefault();
@@ -24,7 +26,7 @@ const LoginPage = () => {
         setTimeout(() => {
             login(userRoleEnums.admin.value, email || 'Demo User');
             setIsLoading(false);
-            window.location.href = '/dashboard';
+            router.replace('/dashboard');
         }, 1500);
     };
 

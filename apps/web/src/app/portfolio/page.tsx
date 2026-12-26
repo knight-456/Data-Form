@@ -18,6 +18,8 @@ import { ContactSection } from "./_components/contact-section";
 import { ParticleBackground } from "./_components/particle-background";
 import { TerminalOverlay } from "./_components/terminal-overlay";
 import { QuickConnectModal } from "./_components/quick-connect-modal";
+import { BtlAiAssistant } from "../../components/btl-ai-assistant";
+import { BtlOnboardingTour } from "../../components/btl-onboarding-tour";
 
 export default function PortfolioPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -60,22 +62,14 @@ export default function PortfolioPage() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      if (process.env.NODE_ENV === "production") {
+      const isLocalhost =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname === "[::1]" ||
+        window.location.hostname.endsWith(".local");
+
+      if (process.env.NODE_ENV === "production" && !isLocalhost) {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
-      } else {
-        // Force unregister service worker & clear dev caches to stop reload loops
-        navigator.serviceWorker.getRegistrations().then((registrations) => {
-          for (const registration of registrations) {
-            registration.unregister();
-          }
-        });
-        if ("caches" in window) {
-          caches.keys().then((names) => {
-            for (const name of names) {
-              caches.delete(name);
-            }
-          });
-        }
       }
     }
   }, []);
@@ -160,6 +154,12 @@ export default function PortfolioPage() {
         isOpen={quickConnectOpen}
         onClose={() => setQuickConnectOpen(false)}
       />
+
+      {/* Global BTL AI Copilot Assistant */}
+      <BtlAiAssistant />
+
+      {/* BTL Onboarding Welcome Tour Wizard */}
+      <BtlOnboardingTour />
     </main>
   );
 }

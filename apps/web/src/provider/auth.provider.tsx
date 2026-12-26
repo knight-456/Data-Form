@@ -10,6 +10,7 @@ type User = {
 
 type AuthContextType = {
     user: User | null
+    isLoading: boolean
     login: (role: string, name?: string) => void
     logout: () => void
 }
@@ -18,17 +19,19 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<User | null>(null)
+    const [isLoading, setIsLoading] = useState(true)
 
     useEffect(() => {
-        const storedUser = window.localStorage.getItem(localsConst.btl_user.key)
-
-        if (!storedUser) return
-
         try {
-            const parsedUser = JSON.parse(storedUser) as User
-            setUser(parsedUser)
+            const storedUser = window.localStorage.getItem(localsConst.btl_user.key)
+            if (storedUser) {
+                const parsedUser = JSON.parse(storedUser) as User
+                setUser(parsedUser)
+            }
         } catch {
             window.localStorage.removeItem(localsConst.btl_user.key)
+        } finally {
+            setIsLoading(false)
         }
     }, [])
 
@@ -46,7 +49,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     return (
-        <AuthContext.Provider value={{ user, login, logout }}>
+        <AuthContext.Provider value={{ user, isLoading, login, logout }}>
             {children}
         </AuthContext.Provider>
     )
