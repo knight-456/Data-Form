@@ -16,6 +16,10 @@ services:
     volumes:
       - btl_pgdata:/var/lib/postgresql/data
       - ./packages/db/drizzle/0000_initial.sql:/docker-entrypoint-initdb.d/0000_initial.sql:ro
+      - ./packages/db/drizzle/0001_auth_flows.sql:/docker-entrypoint-initdb.d/0001_auth_flows.sql:ro
+      - ./packages/db/drizzle/0002_storage_keys.sql:/docker-entrypoint-initdb.d/0002_storage_keys.sql:ro
+      - ./packages/db/drizzle/0003_billing.sql:/docker-entrypoint-initdb.d/0003_billing.sql:ro
+      - ./packages/db/drizzle/0004_super_admin.sql:/docker-entrypoint-initdb.d/0004_super_admin.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-btl} -d ${POSTGRES_DB:-btl_dev}"]
       interval: 10s

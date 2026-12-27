@@ -64,6 +64,7 @@ ts-debug.log*
 .netlify/
 
 # local databases & temp files
+backups/
 *.sqlite
 *.sqlite3
 *.db

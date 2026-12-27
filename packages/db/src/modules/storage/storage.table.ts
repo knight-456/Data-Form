@@ -16,6 +16,8 @@ export const storageFiles = pgTable(
     owner: text("owner").notNull().default("Jashwant Rana"),
     url: text("url").notNull(),
     starred: boolean("starred").notNull().default(false),
+    storageKey: text("storage_key"),
+    mimeType: text("mime_type"),
     contentSnippet: text("content_snippet"),
     updatedAt: text("updated_at").notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

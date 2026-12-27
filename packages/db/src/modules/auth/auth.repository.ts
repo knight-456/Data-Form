@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
-import type { IUser, TUserRole } from "../../schema.js";
+import type { IUser, TAuthTokenType, TUserRole } from "../../schema.js";
 import type { PgDatabase } from "../../pg/connection.js";
-import { memberships, organizations, refreshTokens, users } from "./auth.table.js";
+import { authTokens, memberships, organizations, refreshTokens, users } from "./auth.table.js";
 
 export interface AuthUserWithOrg {
   user: IUser;
@@ -14,6 +14,21 @@ export interface AuthUserWithOrg {
 
 export class AuthRepository {
   constructor(private readonly db: PgDatabase) {}
+
+  private mapUser(
+    user: typeof users.$inferSelect,
+    role: string
+  ): IUser {
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: role as TUserRole,
+      avatarUrl: user.avatarUrl ?? undefined,
+      emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+      createdAt: user.createdAt.toISOString(),
+    };
+  }
 
   async findUserByEmail(email: string): Promise<AuthUserWithOrg | null> {
     const normalized = email.trim().toLowerCase();
@@ -28,14 +43,7 @@ export class AuthRepository {
     if (rows.length === 0) return null;
     const { user, membership, org } = rows[0];
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: membership.role as TUserRole,
-        avatarUrl: user.avatarUrl ?? undefined,
-        createdAt: user.createdAt.toISOString(),
-      },
+      user: this.mapUser(user, membership.role),
       passwordHash: user.passwordHash,
       organizationId: org.id,
       organizationSlug: org.slug,
@@ -59,14 +67,7 @@ export class AuthRepository {
     if (rows.length === 0) return null;
     const { user, membership, org } = rows[0];
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: membership.role as TUserRole,
-        avatarUrl: user.avatarUrl ?? undefined,
-        createdAt: user.createdAt.toISOString(),
-      },
+      user: this.mapUser(user, membership.role),
       passwordHash: user.passwordHash,
       organizationId: org.id,
       organizationSlug: org.slug,
@@ -151,6 +152,67 @@ export class AuthRepository {
       .where(eq(refreshTokens.tokenHash, tokenHash));
   }
 
+  async revokeAllUserRefreshTokens(userId: string) {
+    await this.db
+      .update(refreshTokens)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+  }
+
+  async createAuthToken(input: {
+    userId: string;
+    type: TAuthTokenType;
+    tokenHash: string;
+    expiresAt: Date;
+  }) {
+    await this.db.insert(authTokens).values({
+      id: `at-${crypto.randomUUID().slice(0, 8)}`,
+      userId: input.userId,
+      type: input.type,
+      tokenHash: input.tokenHash,
+      expiresAt: input.expiresAt,
+    });
+  }
+
+  async consumeAuthToken(tokenHash: string, type: TAuthTokenType): Promise<string | null> {
+    const [row] = await this.db
+      .select()
+      .from(authTokens)
+      .where(
+        and(
+          eq(authTokens.tokenHash, tokenHash),
+          eq(authTokens.type, type),
+          isNull(authTokens.usedAt)
+        )
+      )
+      .limit(1);
+    if (!row || row.expiresAt.getTime() <= Date.now()) return null;
+    await this.db
+      .update(authTokens)
+      .set({ usedAt: new Date() })
+      .where(eq(authTokens.id, row.id));
+    return row.userId;
+  }
+
+  async markEmailVerified(userId: string) {
+    await this.db
+      .update(users)
+      .set({ emailVerifiedAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
+  async updatePasswordHash(userId: string, passwordHash: string) {
+    await this.db
+      .update(users)
+      .set({ passwordHash })
+      .where(eq(users.id, userId));
+  }
+
+  async deleteUser(userId: string): Promise<boolean> {
+    const [row] = await this.db.delete(users).where(eq(users.id, userId)).returning();
+    return Boolean(row);
+  }
+
   async getOrgUsers(organizationId: string): Promise<IUser[]> {
     const rows = await this.db
       .select({ user: users, role: memberships.role })
@@ -158,13 +220,6 @@ export class AuthRepository {
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(eq(memberships.organizationId, organizationId));
 
-    return rows.map(({ user, role }) => ({
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: role as TUserRole,
-      avatarUrl: user.avatarUrl ?? undefined,
-      createdAt: user.createdAt.toISOString(),
-    }));
+    return rows.map(({ user, role }) => this.mapUser(user, role));
   }
 }

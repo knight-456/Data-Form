@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { requireAuth } from "../shared/middleware/auth.middleware.js";
 import { authRouter } from "../modules/auth/auth.routes.js";
+import { teamPublicRouter, teamRouter } from "../modules/team/team.routes.js";
+import { billingPublicRouter, billingRouter } from "../modules/billing/billing.routes.js";
+import { eventsRouter } from "../modules/events/events.routes.js";
+import { adminRouter } from "../modules/admin/admin.routes.js";
 import { tasksRouter } from "../modules/tasks/tasks.routes.js";
 import { documentsRouter } from "../modules/documents/documents.routes.js";
 import { productsRouter } from "../modules/products/products.routes.js";
@@ -13,12 +17,18 @@ import { aiRouter } from "../modules/ai/ai.routes.js";
 
 export const v1Router = Router();
 
-/* ── Public / Session Auth ── */
+/* ── Public Auth & Invitation Acceptance ── */
 v1Router.use("/auth", authRouter);
+v1Router.use("/team", teamPublicRouter);
+v1Router.use("/billing", billingPublicRouter);
 
 /* ── Protected Domain Modules (scoped by HttpOnly JWT session & orgId) ── */
 v1Router.use(requireAuth);
 
+v1Router.use("/team", teamRouter);
+v1Router.use("/billing", billingRouter);
+v1Router.use("/events", eventsRouter);
+v1Router.use("/admin", adminRouter);
 v1Router.use("/tasks", tasksRouter);
 v1Router.use("/documents", documentsRouter);
 v1Router.use("/products", productsRouter);

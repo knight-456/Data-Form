@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import {
   FileText,
   Plus,
@@ -52,7 +53,7 @@ export default function DocumentsPage() {
         selectDoc(data.documents[0]);
       }
     } catch (err) {
-      console.error("[BTL Docs Error]:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to load documents.");
     } finally {
       setLoading(false);
     }
@@ -119,8 +120,9 @@ export default function DocumentsPage() {
         prev.map((d) => (d.id === activeDoc.id ? data.document : d))
       );
       setActiveDoc(data.document);
+      toast.success(`Saved v${data.document.version}`);
     } catch (err) {
-      console.error("Save doc error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to save document.");
     } finally {
       setSaving(false);
     }
@@ -142,8 +144,9 @@ export default function DocumentsPage() {
         setTitle("");
         setContent("");
       }
+      toast.success("Document deleted");
     } catch (err) {
-      console.error("Delete doc error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to delete document.");
     }
   };
 
@@ -207,9 +210,10 @@ export default function DocumentsPage() {
         }),
       });
       setTaskCreatedNotice(`Created task: "${aiData.draft.title}"`);
+      toast.success(`Task created from doc`);
       setTimeout(() => setTaskCreatedNotice(null), 4000);
     } catch (err) {
-      console.error("Convert to task error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to convert doc to task.");
     } finally {
       setAiWorking(false);
     }

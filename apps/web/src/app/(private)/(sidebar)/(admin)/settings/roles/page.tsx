@@ -1,132 +1,99 @@
 "use client";
-import React, { useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { SettingsHeader } from "@/components/settings/settings-header";
-import { toast } from "react-hot-toast";
-import { Shield, Plus, MoreVertical, Edit2, Trash2 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
-interface Role {
-  id: string;
-  name: string;
-  users: number;
-  description: string;
-  type: "default" | "custom";
-}
+import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { KeyRound } from "lucide-react";
+import type { IUser, TUserRole } from "@repo/db/schema";
+import { btlApiFetch, BtlApiError } from "@/lib/btl-api";
+import { useAuth } from "@/provider/auth.provider";
+
+const MATRIX = [
+  { role: "ADMIN", perms: "Read, Write, Delete, Developers, Team, Analytics, Activity, AI" },
+  { role: "DEVELOPER", perms: "Read, Write, Delete, Developers, Analytics, Activity, AI" },
+  { role: "MEMBER", perms: "Read, Write, Analytics, Activity, AI" },
+  { role: "VIEWER", perms: "Read, Analytics, Activity" },
+];
 
 export default function RolesSettingsPage() {
-  return (
-    <div className="flex flex-col gap-6 p-6">
-      <SettingsHeader
-        title="Roles & Permissions"
-        description="Manage user roles and access levels across your organization."
-      >
-        <Button onClick={() => toast.success("Create Role dialog would open")}>
-          <Plus className="mr-2 h-4 w-4" /> Create Role
-        </Button>
-      </SettingsHeader>
-      <RolesListCard />
-    </div>
-  );
-}
+  const { user } = useAuth();
+  const isAdmin = user?.apiRole === "ADMIN";
+  const [members, setMembers] = useState<IUser[]>([]);
 
-const RolesListCard = () => {
-  const [roles, setRoles] = useState<Role[]>([
-    {
-      id: "1",
-      name: "Owner",
-      users: 1,
-      description: "Full access to all resources.",
-      type: "default",
-    },
-    {
-      id: "2",
-      name: "Admin",
-      users: 3,
-      description: "Can manage team and settings.",
-      type: "default",
-    },
-    {
-      id: "3",
-      name: "Editor",
-      users: 12,
-      description: "Can edit content but not settings.",
-      type: "custom",
-    },
-    {
-      id: "4",
-      name: "Viewer",
-      users: 5,
-      description: "Read-only access.",
-      type: "custom",
-    },
-  ]);
+  useEffect(() => {
+    btlApiFetch<{ success: true; members: IUser[] }>("/team/members")
+      .then((res) => setMembers(res.members))
+      .catch((err) => toast.error(err instanceof BtlApiError ? err.message : "Failed to load roles."));
+  }, []);
 
-  const handleDelete = (id: string) => {
-    setRoles(roles.filter((r) => r.id !== id));
-    toast.success("Role deleted");
+  const updateRole = async (userId: string, role: TUserRole) => {
+    try {
+      await btlApiFetch(`/team/members/${userId}/role`, {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      });
+      setMembers((prev) => prev.map((m) => (m.id === userId ? { ...m, role } : m)));
+      toast.success("Role updated");
+    } catch (err) {
+      toast.error(err instanceof BtlApiError ? err.message : "Failed to update role.");
+    }
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      {roles.map((role) => (
-        <Card key={role.id} className="relative">
-          <CardHeader className="pb-2">
-            <div className="flex justify-between items-start">
-              <Shield className="h-8 w-8 text-primary mb-2" />
-              {role.type === "custom" && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="-mr-2 -mt-2">
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onClick={() => toast.success("Edit dialog")}
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <KeyRound className="w-6 h-6 text-brand" />
+          Roles &amp; RBAC Matrix
+        </h1>
+        <p className="text-xs text-muted-foreground mt-1">
+          Enforced server-side via @repo/auth on every /api/v1 endpoint.
+        </p>
+      </div>
+
+      <div className="rounded-2xl bg-card border border-border/50 divide-y divide-border/40">
+        {MATRIX.map((row) => (
+          <div key={row.role} className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-extrabold text-brand">{row.role}</span>
+            <span className="text-muted-foreground">{row.perms}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl bg-card border border-border/50 overflow-x-auto">
+        <table className="w-full text-left text-xs min-w-[500px]">
+          <thead className="bg-muted/40 border-b border-border/40 text-muted-foreground font-bold">
+            <tr>
+              <th className="p-4">Member</th>
+              <th className="p-4">Email</th>
+              <th className="p-4 text-right">Assigned Role</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/30">
+            {members.map((m) => (
+              <tr key={m.id}>
+                <td className="p-4 font-bold text-foreground">{m.name}</td>
+                <td className="p-4 text-muted-foreground">{m.email}</td>
+                <td className="p-4 text-right">
+                  {isAdmin ? (
+                    <select
+                      value={m.role}
+                      onChange={(e) => updateRole(m.id, e.target.value as TUserRole)}
+                      className="px-2.5 py-1 rounded-lg bg-muted border border-border font-bold"
                     >
-                      <Edit2 className="mr-2 h-4 w-4" /> Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="text-destructive"
-                      onClick={() => handleDelete(role.id)}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" /> Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-            <CardTitle className="text-lg">{role.name}</CardTitle>
-            <CardDescription>{role.description}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between mt-2">
-              <span className="text-sm text-muted-foreground">
-                {role.users} users
-              </span>
-              <Badge
-                variant={role.type === "default" ? "secondary" : "outline"}
-              >
-                {role.type === "default" ? "System" : "Custom"}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+                      <option value="ADMIN">ADMIN</option>
+                      <option value="DEVELOPER">DEVELOPER</option>
+                      <option value="MEMBER">MEMBER</option>
+                      <option value="VIEWER">VIEWER</option>
+                    </select>
+                  ) : (
+                    <span className="font-bold text-brand">{m.role}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
-};
+}

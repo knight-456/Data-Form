@@ -11,6 +11,7 @@ export type AuthUser = {
     role: string
     apiRole: string
     avatarUrl?: string
+    emailVerifiedAt?: string | null
     organizationId?: string
     organizationSlug?: string
 }
@@ -23,6 +24,7 @@ type ApiAuthResponse = {
         name: string
         role: string
         avatarUrl?: string
+        emailVerifiedAt?: string | null
     }
     organization: {
         id: string
@@ -67,6 +69,7 @@ function toAuthUser(payload: ApiAuthResponse): AuthUser {
         role: mapApiRoleToUiRole(payload.user.role),
         apiRole: payload.user.role,
         avatarUrl: payload.user.avatarUrl,
+        emailVerifiedAt: payload.user.emailVerifiedAt ?? null,
         organizationId: payload.organization.id,
         organizationSlug: payload.organization.slug,
     }

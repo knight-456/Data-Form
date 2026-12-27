@@ -5,6 +5,7 @@ export type Permission =
   | "workspace:write"
   | "workspace:delete"
   | "developers:manage"
+  | "team:manage"
   | "analytics:read"
   | "activity:read"
   | "ai:use";
@@ -15,6 +16,7 @@ const ROLE_PERMISSIONS: Record<AuthRole, readonly Permission[]> = {
     "workspace:write",
     "workspace:delete",
     "developers:manage",
+    "team:manage",
     "analytics:read",
     "activity:read",
     "ai:use",

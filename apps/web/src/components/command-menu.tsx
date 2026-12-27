@@ -14,6 +14,7 @@ import {
   Package,
   Projector,
   Settings,
+  ShieldAlert,
   Smile,
   Users2,
   BarChart3,
@@ -106,6 +107,12 @@ export function CommandMenu() {
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading="Settings">
+          <CommandItem
+            onSelect={() => runCommand(() => router.push("/super-admin"))}
+          >
+            <ShieldAlert className="mr-2 h-4 w-4" />
+            <span>Super-Admin Console</span>
+          </CommandItem>
           <CommandItem onSelect={() => runCommand(() => router.push(pagesInfo.settings.path))}>
             <Settings className="mr-2 h-4 w-4" />
             <span>Settings</span>

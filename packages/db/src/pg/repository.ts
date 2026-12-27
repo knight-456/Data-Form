@@ -1,6 +1,10 @@
+import { sql } from "drizzle-orm";
 import type { PgDatabase } from "./connection.js";
 import { ActivityRepository } from "../modules/activity/activity.repository.js";
 import { AuthRepository, type AuthUserWithOrg } from "../modules/auth/auth.repository.js";
+import { TeamRepository } from "../modules/team/team.repository.js";
+import { BillingRepository } from "../modules/billing/billing.repository.js";
+import { AdminRepository } from "../modules/admin/admin.repository.js";
 import { CalendarRepository } from "../modules/calendar/calendar.repository.js";
 import { DevelopersRepository } from "../modules/developers/developers.repository.js";
 import { DocumentsRepository } from "../modules/documents/documents.repository.js";
@@ -18,6 +22,9 @@ export type { AuthUserWithOrg };
 export class PostgresBtlRepository {
   readonly activity: ActivityRepository;
   readonly auth: AuthRepository;
+  readonly team: TeamRepository;
+  readonly billing: BillingRepository;
+  readonly admin: AdminRepository;
   readonly documents: DocumentsRepository;
   readonly tasks: TasksRepository;
   readonly products: ProductsRepository;
@@ -25,15 +32,23 @@ export class PostgresBtlRepository {
   readonly storage: StorageRepository;
   readonly developers: DevelopersRepository;
 
-  constructor(db: PgDatabase) {
+  constructor(private readonly db: PgDatabase) {
     this.activity = new ActivityRepository(db);
     this.auth = new AuthRepository(db);
+    this.team = new TeamRepository(db, this.activity);
+    this.billing = new BillingRepository(db);
+    this.admin = new AdminRepository(db);
     this.documents = new DocumentsRepository(db, this.activity);
     this.tasks = new TasksRepository(db, this.activity);
     this.products = new ProductsRepository(db, this.activity);
     this.calendar = new CalendarRepository(db, this.activity);
     this.storage = new StorageRepository(db, this.activity);
     this.developers = new DevelopersRepository(db, this.activity);
+  }
+
+  async ping(): Promise<boolean> {
+    await this.db.execute(sql`SELECT 1`);
+    return true;
   }
 
   async getAnalyticsSummary(organizationId: string) {

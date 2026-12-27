@@ -153,6 +153,14 @@ export const pagesInfo = {
     ],
     child: {},
   },
+  super_admin: {
+    key: "super_admin",
+    label: "Super Admin",
+    path: "/super-admin",
+    regex: /^\/super-admin$/,
+    role: [userRoleEnums.admin.value],
+    child: {},
+  },
   textile_orders: {
     key: "textile_orders",
     label: "Textile Orders",

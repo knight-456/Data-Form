@@ -1,0 +1,107 @@
+# ──────────────────────────────────────────────────────────────
+# Beyond The Limits (BTL) — Production Docker VPS Stack
+# Usage: docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# ──────────────────────────────────────────────────────────────
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: btl-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - APP_DOMAIN=${APP_DOMAIN:?Set APP_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - btl_caddy_data:/data
+      - btl_caddy_config:/config
+    depends_on:
+      - btl-web
+      - btl-api
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: btl-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+    volumes:
+      - btl_pgdata:/var/lib/postgresql/data
+      - ./packages/db/drizzle/0000_initial.sql:/docker-entrypoint-initdb.d/0000_initial.sql:ro
+      - ./packages/db/drizzle/0001_auth_flows.sql:/docker-entrypoint-initdb.d/0001_auth_flows.sql:ro
+      - ./packages/db/drizzle/0002_storage_keys.sql:/docker-entrypoint-initdb.d/0002_storage_keys.sql:ro
+      - ./packages/db/drizzle/0003_billing.sql:/docker-entrypoint-initdb.d/0003_billing.sql:ro
+      - ./packages/db/drizzle/0004_super_admin.sql:/docker-entrypoint-initdb.d/0004_super_admin.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: btl-redis
+    volumes:
+      - btl_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  btl-api:
+    image: node:22-alpine
+    container_name: btl-api
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - APP_URL=https://${APP_DOMAIN}
+      - CORS_ORIGIN=https://${APP_DOMAIN}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379
+      - AUTH_SECRET=${AUTH_SECRET:?Set strong AUTH_SECRET}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - EMAIL_FROM=${EMAIL_FROM:-Beyond The Limits <noreply@beyondthelimits.dev>}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET=${R2_BUCKET:-btl-drive}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
+      - SENTRY_DSN=${SENTRY_DSN:-}
+    command: sh -c "npm --workspace=@repo/contracts run build && npm --workspace=@repo/auth run build && npm --workspace=@repo/db run build && npm --workspace=@repo/ai run build && npm --workspace=api run build && npm --workspace=api run start"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  btl-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: btl-web
+    environment:
+      - NODE_ENV=production
+      - NEXT_TELEMETRY_DISABLED=1
+      - NEXT_PUBLIC_API_URL=https://${APP_DOMAIN}/api/v1
+      - NEXT_PUBLIC_SITE_URL=https://${APP_DOMAIN}
+    restart: unless-stopped
+
+volumes:
+  btl_pgdata:
+  btl_redisdata:
+  btl_caddy_data:
+  btl_caddy_config:

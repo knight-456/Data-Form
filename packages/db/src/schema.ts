@@ -11,21 +11,77 @@ export type TCalendarCategory =
   | "AI Maintenance"
   | "Client Demo";
 
+export type TAuthTokenType = "EMAIL_VERIFY" | "PASSWORD_RESET";
+
 export interface IUser {
   id: string;
   email: string;
   name: string;
   role: TUserRole;
   avatarUrl?: string;
+  emailVerifiedAt?: string | null;
   createdAt: string;
+}
+
+export interface IInvitation {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: TUserRole;
+  invitedBy: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  createdAt: string;
+}
+
+export type TOrgPlan = "FREE" | "PRO" | "ENTERPRISE";
+
+export interface ISubscription {
+  id: string;
+  organizationId: string;
+  provider: "razorpay";
+  plan: TOrgPlan;
+  status: "ACTIVE" | "PAST_DUE" | "CANCELLED" | "INCOMPLETE";
+  razorpayCustomerId?: string | null;
+  razorpaySubscriptionId?: string | null;
+  currentPeriodEnd?: string | null;
+  updatedAt: string;
 }
 
 export interface IOrganization {
   id: string;
   name: string;
   slug: string;
-  plan: "FREE" | "PRO" | "ENTERPRISE";
+  plan: TOrgPlan;
+  suspendedAt?: string | null;
   createdAt: string;
+}
+
+export interface IAdminOrgSummary {
+  id: string;
+  name: string;
+  slug: string;
+  plan: TOrgPlan;
+  suspendedAt: string | null;
+  membersCount: number;
+  documentsCount: number;
+  tasksCount: number;
+  storageBytes: number;
+  aiTokens: number;
+  monthlyRevenueInr: number;
+  createdAt: string;
+}
+
+export interface IGlobalAdminOverview {
+  totalOrganizations: number;
+  activeOrganizations: number;
+  suspendedOrganizations: number;
+  totalUsers: number;
+  totalDocuments: number;
+  totalTasks: number;
+  totalStorageBytes: number;
+  totalAiTokens: number;
+  globalMrrInr: number;
 }
 
 export interface IDocument {
@@ -87,6 +143,8 @@ export interface IStorageFile {
   updatedAt: string;
   url: string;
   starred: boolean;
+  storageKey?: string | null;
+  mimeType?: string | null;
   contentSnippet?: string;
 }
 
@@ -108,7 +166,7 @@ export type IPublicApiKey = Omit<IApiKeyRecord, "keyHash">;
 export interface IActivityLog {
   id: string;
   action: string;
-  entity: "DOCUMENT" | "PRODUCT" | "TASK" | "FILE" | "CALENDAR" | "API_KEY" | "USER" | "SYSTEM";
+  entity: "DOCUMENT" | "PRODUCT" | "TASK" | "FILE" | "CALENDAR" | "API_KEY" | "TEAM" | "USER" | "SYSTEM";
   entityName: string;
   userName: string;
   timestamp: string;

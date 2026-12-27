@@ -1,3 +1,5 @@
+import sanitizeHtml from "sanitize-html";
+
 export const MEDIUM_HANDLE = "@rana.jashwant07";
 export const MEDIUM_FEED_URL = `https://medium.com/feed/${MEDIUM_HANDLE}`;
 export const MEDIUM_PROFILE_URL = `https://medium.com/${MEDIUM_HANDLE}`;
@@ -29,14 +31,6 @@ export function decodeHtmlEntities(input: string): string {
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
       String.fromCharCode(parseInt(hex, 16))
     );
-}
-
-function escapeHtmlAttr(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 }
 
 function isSafeHttpUrl(url: string): boolean {
@@ -110,10 +104,55 @@ export function extractThumbnail(html: string): string | undefined {
   return undefined;
 }
 
+const ALLOWED_MEDIUM_TAGS = [
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "p",
+  "br",
+  "hr",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "code",
+  "pre",
+  "blockquote",
+  "ul",
+  "ol",
+  "li",
+  "a",
+  "figure",
+  "figcaption",
+  "img",
+];
+
+const NON_TEXT_TAGS = [
+  "script",
+  "style",
+  "textarea",
+  "option",
+  "noscript",
+  "iframe",
+  "svg",
+  "math",
+  "object",
+  "embed",
+  "template",
+];
+
+function isTrackingPixelUrl(url: string): boolean {
+  return url.includes("/_/stat") || url.includes("stat?event=");
+}
+
 /**
- * Strictly sanitizes Medium RSS/article HTML into clean semantic HTML while
- * faithfully preserving the exact authored text, code blocks (with `<br>` line
- * breaks preserved!), links, inline formatting, lists, blockquotes, and figures.
+ * Strictly sanitizes Medium RSS/article HTML using `sanitize-html` (parser-based
+ * allowlist, no regex tag/attribute parsing) while faithfully preserving authored
+ * text, code blocks (with `<br>` line breaks preserved as `\n`), links, inline
+ * formatting, lists, blockquotes, and figures.
  */
 export function sanitizeMediumHtml(rawHtml: string, removeFirstHeroUrl?: string): {
   html: string;
@@ -121,117 +160,113 @@ export function sanitizeMediumHtml(rawHtml: string, removeFirstHeroUrl?: string)
 } {
   if (!rawHtml) return { html: "", isPreviewOnly: true };
 
-  // Strip dangerous/non-content blocks first
-  let html = rawHtml
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, "")
-    .replace(/<svg[\s\S]*?<\/svg>/gi, "")
-    // Remove invisible Medium tracking pixels
-    .replace(/<img[^>]*src=["'][^"']*(?:\/_\/stat|stat\?event=)[^"']*["'][^>]*\/?>/gi, "")
-    // Remove trailing Medium "Continue reading on Medium" link paragraph
-    .replace(/<p[^>]*>\s*<a[^>]*>[^<]*Continue reading on[^<]*<\/a>\s*<\/p>/gi, "")
-    // Normalize Medium's `<pre>` line breaks: preserve `<br>` as real newlines and strip inner formatting tags
-    .replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner) => {
-      const normalized = inner
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
-        .replace(/<[^>]+>/g, "");
-      return `<pre><code>${normalized}</code></pre>`;
-    });
-
-  // Check if Medium truncated the post
-  const isPreviewOnly =
-    /continue reading on medium/i.test(rawHtml) ||
-    stripToPlainText(html).length < 220;
-
-  // Allowlist tags strictly
-  const allowedTags = new Set([
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "p",
-    "br",
-    "hr",
-    "strong",
-    "b",
-    "em",
-    "i",
-    "u",
-    "s",
-    "code",
-    "pre",
-    "blockquote",
-    "ul",
-    "ol",
-    "li",
-    "a",
-    "figure",
-    "figcaption",
-    "img",
-  ]);
-
   let removedFirstHero = false;
 
-  html = html.replace(/<\/?([a-zA-Z0-9]+)(\s[^>]*)?\/?>/g, (full, rawTag, rawAttrs = "") => {
-    const tag = rawTag.toLowerCase();
-    const isClosing = full.startsWith("</");
-
-    if (!allowedTags.has(tag)) return "";
-
-    if (isClosing) {
-      if (tag === "br" || tag === "hr" || tag === "img") return "";
-      return `</${tag}>`;
-    }
-
-    if (tag === "br") return "<br />";
-    if (tag === "hr") return "<hr />";
-
-    if (tag === "a") {
-      const hrefMatch = rawAttrs.match(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      const rawHref = decodeHtmlEntities(hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3] ?? "");
-      if (!isSafeHttpUrl(rawHref)) return "<a>";
-      return `<a href="${escapeHtmlAttr(rawHref)}" target="_blank" rel="noopener noreferrer">`;
-    }
-
-    if (tag === "img") {
-      const srcMatch = rawAttrs.match(/src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      const altMatch = rawAttrs.match(/alt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-      const rawSrc = decodeHtmlEntities(srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? "");
-      if (!isSafeHttpUrl(rawSrc) || rawSrc.includes("/_/stat") || rawSrc.includes("stat?event=")) {
-        return "";
-      }
-      // Avoid duplicating the lead hero image right under the article title
-      if (removeFirstHeroUrl && !removedFirstHero && rawSrc === removeFirstHeroUrl) {
-        removedFirstHero = true;
-        return "";
-      }
-      const alt = escapeHtmlAttr(decodeHtmlEntities(altMatch?.[1] ?? altMatch?.[2] ?? ""));
-      return `<img src="${escapeHtmlAttr(rawSrc)}" alt="${alt}" loading="lazy" />`;
-    }
-
-    return `<${tag}>`;
+  // Detect Medium truncation from visible text only (avoids false positives in attrs/comments)
+  const rawPlainText = sanitizeHtml(rawHtml, {
+    allowedTags: [],
+    allowedAttributes: {},
+    nonTextTags: NON_TEXT_TAGS,
   });
 
-  // Clean empty `<figure></figure>` wrappers left after stripping tracking pixel or hero image
-  html = html.replace(/<figure>\s*<\/figure>/gi, "").trim();
+  // First pass: strict parser-based sanitization with tag/attribute allowlist
+  let html = sanitizeHtml(rawHtml, {
+    allowedTags: ALLOWED_MEDIUM_TAGS,
+    allowedAttributes: {
+      a: ["href", "target", "rel"],
+      img: ["src", "alt", "loading"],
+    },
+    allowedSchemes: ["http", "https"],
+    allowedSchemesByTag: {
+      a: ["http", "https"],
+      img: ["http", "https"],
+    },
+    allowProtocolRelative: false,
+    disallowedTagsMode: "discard",
+    nonTextTags: NON_TEXT_TAGS,
+    transformTags: {
+      a: (_tagName, attribs): sanitizeHtml.Tag => {
+        const rawHref = (attribs.href ?? "").trim();
+        if (!isSafeHttpUrl(rawHref)) {
+          return { tagName: "a", attribs: {} };
+        }
+        return {
+          tagName: "a",
+          attribs: {
+            href: rawHref,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+        };
+      },
+      img: (_tagName, attribs): sanitizeHtml.Tag => {
+        const rawSrc = (attribs.src ?? "").trim();
+        if (!isSafeHttpUrl(rawSrc) || isTrackingPixelUrl(rawSrc)) {
+          return { tagName: "img", attribs: {} };
+        }
+        // Avoid duplicating the lead hero image right under the article title
+        if (removeFirstHeroUrl && !removedFirstHero && rawSrc === removeFirstHeroUrl) {
+          removedFirstHero = true;
+          return { tagName: "img", attribs: {} };
+        }
+        return {
+          tagName: "img",
+          attribs: {
+            src: rawSrc,
+            alt: attribs.alt ?? "",
+            loading: "lazy",
+          },
+        };
+      },
+    },
+    exclusiveFilter: (frame) => {
+      if (frame.tag === "img" && !frame.attribs.src) {
+        return true;
+      }
+      if (frame.tag === "figure" && !frame.text.trim() && frame.mediaChildren.length === 0) {
+        return true;
+      }
+      // Remove trailing Medium "Continue reading on ..." boilerplate paragraph
+      if (frame.tag === "p" && frame.mediaChildren.length === 0) {
+        const text = frame.text.trim();
+        if (text.length < 100 && /^continue reading on\b/i.test(text)) {
+          return true;
+        }
+      }
+      return false;
+    },
+  });
+
+  // Normalize canonicalized `<pre>` blocks into `<pre><code>...</code></pre>` with real newlines
+  // (input is already strictly sanitized by `sanitize-html` above)
+  html = html.replace(/<pre>([\s\S]*?)<\/pre>/g, (_, inner: string) => {
+    const withNewlines = inner
+      .replace(/<br\s*\/>/g, "\n")
+      .replace(/<\/p>\s*<p>/g, "\n\n");
+    const plainCode = sanitizeHtml(withNewlines, {
+      allowedTags: [],
+      allowedAttributes: {},
+    });
+    return `<pre><code>${plainCode}</code></pre>`;
+  });
+
+  html = html.trim();
+
+  const isPreviewOnly =
+    /continue reading on medium/i.test(rawPlainText) ||
+    stripToPlainText(html).length < 220;
 
   return { html, isPreviewOnly };
 }
 
 export function stripToPlainText(html: string): string {
-  return decodeHtmlEntities(
-    html
-      .replace(/<pre[\s\S]*?<\/pre>/gi, " ")
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<figcaption[\s\S]*?<\/figcaption>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-  )
-    .replace(/\s+/g, " ")
-    .trim();
+  const blockSeparated = sanitizeHtml(html, {
+    allowedTags: ["p", "br", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote"],
+    allowedAttributes: {},
+    nonTextTags: [...NON_TEXT_TAGS, "pre", "figcaption"],
+  });
+  const spaced = blockSeparated.replace(/<\/?(?:p|br|div|li|h[1-6]|blockquote)\s*\/?>/g, " ");
+  return decodeHtmlEntities(spaced).replace(/\s+/g, " ").trim();
 }
 
 export function buildSlug(link: string, title: string): string {

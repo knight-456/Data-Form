@@ -75,6 +75,8 @@ export const createStorageFileSchema = z.object({
   type: fileTypeSchema.optional().default("DOCUMENT"),
   category: z.string().trim().min(1).max(60).optional().default("General"),
   owner: z.string().trim().min(1).max(80).optional().default("Jashwant Rana"),
+  storageKey: z.string().trim().max(400).optional().nullable(),
+  mimeType: z.string().trim().max(120).optional().nullable(),
   contentSnippet: z.string().max(4000).optional(),
 });
 
@@ -107,6 +109,56 @@ export const registerSchema = z.object({
   email: z.string().trim().email("Valid email address is required").max(160),
   password: z.string().min(8, "Password must be at least 8 characters").max(200),
   organizationName: z.string().trim().min(2).max(100).optional(),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Valid email address is required").max(160),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(16, "Reset token is required").max(256),
+  password: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+
+export const verifyEmailSchema = z.object({
+  token: z.string().trim().min(16, "Verification token is required").max(256),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(6).max(200),
+  newPassword: z.string().min(8, "New password must be at least 8 characters").max(200),
+});
+
+/* ── Team & Invitations ── */
+export const inviteMemberSchema = z.object({
+  email: z.string().trim().email("Valid email address is required").max(160),
+  role: userRoleSchema.optional().default("MEMBER"),
+});
+
+export const acceptInviteSchema = z.object({
+  token: z.string().trim().min(16, "Invitation token is required").max(256),
+  name: z.string().trim().min(2, "Name is required").max(80),
+  password: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+
+export const updateMemberRoleSchema = z.object({
+  role: userRoleSchema,
+});
+
+/* ── GDPR & Billing ── */
+export const deleteAccountSchema = z.object({
+  password: z.string().min(6, "Password confirmation is required").max(200),
+});
+
+export const billingPlanSchema = z.enum(["FREE", "PRO", "ENTERPRISE"]);
+
+export const createCheckoutSchema = z.object({
+  plan: z.enum(["PRO", "ENTERPRISE"]),
+});
+
+/* ── Platform Super-Admin ── */
+export const suspendOrgSchema = z.object({
+  suspended: z.boolean(),
 });
 
 /* ── AI Chat ── */

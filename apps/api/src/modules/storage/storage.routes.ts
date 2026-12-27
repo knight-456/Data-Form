@@ -12,6 +12,11 @@ import * as storageController from "./storage.controller.js";
 export const storageRouter = Router();
 
 storageRouter.get("/", requirePermission("workspace:read"), asyncHandler(storageController.listFiles));
+storageRouter.get(
+  "/:id/download-url",
+  requirePermission("workspace:read"),
+  asyncHandler(storageController.getDownloadUrl)
+);
 storageRouter.post(
   "/presign",
   requirePermission("workspace:write"),

@@ -1,4 +1,7 @@
 export * from "../modules/auth/auth.table.js";
+export * from "../modules/team/team.table.js";
+export * from "../modules/billing/billing.table.js";
+export * from "../modules/admin/admin.table.js";
 export * from "../modules/documents/documents.table.js";
 export * from "../modules/tasks/tasks.table.js";
 export * from "../modules/products/products.table.js";

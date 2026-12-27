@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import {
   CheckSquare,
   Plus,
@@ -48,7 +49,7 @@ export default function TasksPage() {
       const data = await btlApiFetch<{ success: true; tasks: ITask[] }>("/tasks");
       setTasks(data.tasks);
     } catch (err) {
-      console.error("[BTL Tasks Error]:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to load tasks.");
     } finally {
       setLoading(false);
     }
@@ -91,8 +92,9 @@ export default function TasksPage() {
       });
       setTasks((prev) => [created.task, ...prev]);
       setAiPrompt("");
+      toast.success(`Created AI task "${created.task.title}"`);
     } catch (err) {
-      console.error("AI Task Generation error:", err);
+      toast.error(err instanceof Error ? err.message : "AI task generation failed.");
     } finally {
       setAiGenerating(false);
     }
@@ -118,8 +120,9 @@ export default function TasksPage() {
       setTitle("");
       setDescription("");
       setModalOpen(false);
+      toast.success("Task created");
     } catch (err) {
-      console.error("Task submit error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to create task.");
     }
   };
 
@@ -135,7 +138,7 @@ export default function TasksPage() {
       });
       setTasks((prev) => prev.map((t) => (t.id === taskId ? data.task : t)));
     } catch (err) {
-      console.error("Move task status error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to move task.");
       setTasks(previous);
     }
   };
@@ -145,8 +148,9 @@ export default function TasksPage() {
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
     try {
       await btlApiFetch(`/tasks/${taskId}`, { method: "DELETE" });
+      toast.success("Task deleted");
     } catch (err) {
-      console.error("Delete task error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to delete task.");
       setTasks(previous);
     }
   };

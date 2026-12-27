@@ -1,8 +1,18 @@
 import type { Request, Response } from "express";
 import { askBtlAi, generateStructuredTask, streamBtlAi } from "@repo/ai";
+import { store } from "../../store.js";
 
 export async function chat(req: Request, res: Response) {
   const response = await askBtlAi(req.body.prompt, req.body.history);
+  store
+    .recordAiUsage({
+      organizationId: req.auth!.orgId,
+      userId: req.auth!.userId,
+      model: response.model,
+      source: response.source,
+      estimatedTokens: response.estimatedTokens,
+    })
+    .catch(() => {});
   res.json({
     success: true,
     result: response.text,
@@ -36,6 +46,15 @@ export async function streamChat(req: Request, res: Response) {
     const meta = await streamBtlAi(req.body.prompt, req.body.history, (chunk) => {
       res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
     });
+    store
+      .recordAiUsage({
+        organizationId: req.auth!.orgId,
+        userId: req.auth!.userId,
+        model: meta.model,
+        source: meta.source,
+        estimatedTokens: Math.max(10, Math.ceil(String(req.body.prompt).length / 4)),
+      })
+      .catch(() => {});
     res.write(`data: ${JSON.stringify({ done: true, source: meta.source, model: meta.model })}\n\n`);
   } catch (err) {
     res.write(

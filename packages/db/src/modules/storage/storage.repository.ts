@@ -17,6 +17,8 @@ function mapStorageFile(row: typeof storageFiles.$inferSelect): IStorageFile {
     updatedAt: row.updatedAt,
     url: row.url,
     starred: row.starred,
+    storageKey: row.storageKey ?? null,
+    mimeType: row.mimeType ?? null,
     contentSnippet: row.contentSnippet ?? undefined,
   };
 }
@@ -49,6 +51,21 @@ export class StorageRepository {
     };
   }
 
+  async findById(organizationId: string, id: string): Promise<IStorageFile | null> {
+    const [row] = await this.db
+      .select()
+      .from(storageFiles)
+      .where(
+        and(
+          eq(storageFiles.id, id),
+          eq(storageFiles.organizationId, organizationId),
+          isNull(storageFiles.deletedAt)
+        )
+      )
+      .limit(1);
+    return row ? mapStorageFile(row) : null;
+  }
+
   async create(
     organizationId: string,
     file: Omit<IStorageFile, "id" | "updatedAt" | "url" | "starred">
@@ -66,6 +83,8 @@ export class StorageRepository {
         owner: file.owner,
         url: `https://beyondthelimits.dev/files/${encodeURIComponent(file.name)}`,
         starred: false,
+        storageKey: file.storageKey ?? null,
+        mimeType: file.mimeType ?? null,
         contentSnippet: file.contentSnippet ?? null,
         updatedAt: new Date().toISOString().split("T")[0],
       })

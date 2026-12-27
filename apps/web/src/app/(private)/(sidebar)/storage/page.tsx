@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import toast from "react-hot-toast";
 import {
   HardDrive,
   CloudUpload,
@@ -17,13 +18,10 @@ import {
   Download,
   Trash2,
   X,
-  Check,
-  Sparkles,
-  ArrowUpRight,
   ShieldCheck,
 } from "lucide-react";
 import type { IStorageFile, TFileType } from "@repo/db";
-import { btlApiFetch } from "@/lib/btl-api";
+import { btlApiFetch, BtlApiError } from "@/lib/btl-api";
 
 type TStorageUsage = {
   usedBytes: number;
@@ -31,6 +29,22 @@ type TStorageUsage = {
   totalGb: number;
   percentage: number;
 };
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function inferFileType(file: File): TFileType {
+  if (file.type.startsWith("image/")) return "IMAGE";
+  if (file.type.includes("zip") || file.type.includes("tar") || /\.(zip|tar|gz|rar)$/i.test(file.name)) {
+    return "ARCHIVE";
+  }
+  if (/\.(ts|tsx|js|jsx|json|sql|py|go|rs|md|yml|yaml)$/i.test(file.name)) return "CODE";
+  return "DOCUMENT";
+}
 
 export default function StoragePage() {
   const [files, setFiles] = useState<IStorageFile[]>([]);
@@ -45,17 +59,16 @@ export default function StoragePage() {
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
-  // Upload Modal State
+  // Real Upload Modal State
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [uploadFileName, setUploadFileName] = useState("");
-  const [uploadFileType, setUploadFileType] = useState<TFileType>("DOCUMENT");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [category, setCategory] = useState("General");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
-  // Preview Drawer State
+  // Preview & Share State
   const [previewFile, setPreviewFile] = useState<IStorageFile | null>(null);
-
-  // Share Link Modal State
   const [shareFile, setShareFile] = useState<IStorageFile | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -70,7 +83,7 @@ export default function StoragePage() {
       setFiles(data.files);
       setUsage(data.usage);
     } catch (err) {
-      console.error("[BTL Drive Error]:", err);
+      toast.error(err instanceof BtlApiError ? err.message : "Failed to load files.");
     } finally {
       setLoading(false);
     }
@@ -80,57 +93,101 @@ export default function StoragePage() {
     fetchFiles();
   }, []);
 
+  const uploadViaPresignedUrl = (url: string, file: File): Promise<void> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", url, true);
+      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          setUploadProgress(Math.round((evt.loaded / evt.total) * 100));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve();
+        else reject(new Error(`Storage upload failed (HTTP ${xhr.status})`));
+      };
+      xhr.onerror = () => reject(new Error("Network error uploading file to storage"));
+      xhr.send(file);
+    });
+
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploadFileName.trim() || isUploading) return;
+    if (!selectedFile || isUploading) {
+      toast.error("Please choose a file first.");
+      return;
+    }
 
     setIsUploading(true);
     setUploadProgress(0);
-
-    // Simulate chunked upload progress
-    const interval = setInterval(() => {
-      setUploadProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          return 100;
-        }
-        return prev + 25;
+    try {
+      const contentType = selectedFile.type || "application/octet-stream";
+      const presigned = await btlApiFetch<{
+        success: true;
+        objectKey: string;
+        uploadUrl: string;
+      }>("/storage/presign", {
+        method: "POST",
+        body: JSON.stringify({
+          filename: selectedFile.name,
+          contentType,
+          sizeBytes: selectedFile.size,
+        }),
       });
-    }, 250);
 
-    setTimeout(async () => {
-      try {
-        const sizeMb = Number((Math.random() * 5 + 1).toFixed(1));
-        const data = await btlApiFetch<{
-          success: true;
-          file: IStorageFile;
-          usage: TStorageUsage;
-        }>("/storage", {
-          method: "POST",
-          body: JSON.stringify({
-            name: uploadFileName,
-            type: uploadFileType,
-            size: `${sizeMb} MB`,
-            sizeBytes: Math.round(sizeMb * 1024 * 1024),
-          }),
-        });
+      await uploadViaPresignedUrl(presigned.uploadUrl, selectedFile);
 
-        setFiles((prev) => [data.file, ...prev]);
-        setUsage(data.usage);
-        setUploadFileName("");
-        setUploadModalOpen(false);
-      } catch (err) {
-        console.error("Upload error:", err);
-      } finally {
-        setIsUploading(false);
-        setUploadProgress(0);
-      }
-    }, 1200);
+      const saved = await btlApiFetch<{
+        success: true;
+        file: IStorageFile;
+        usage: TStorageUsage;
+      }>("/storage", {
+        method: "POST",
+        body: JSON.stringify({
+          name: selectedFile.name,
+          size: formatFileSize(selectedFile.size),
+          sizeBytes: selectedFile.size,
+          type: inferFileType(selectedFile),
+          category: category.trim() || "General",
+          storageKey: presigned.objectKey,
+          mimeType: contentType,
+        }),
+      });
+
+      setFiles((prev) => [saved.file, ...prev]);
+      setUsage(saved.usage);
+      setSelectedFile(null);
+      setUploadModalOpen(false);
+      toast.success(`Uploaded "${saved.file.name}"`);
+    } catch (err) {
+      toast.error(
+        err instanceof BtlApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "Upload failed."
+      );
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleDownload = async (file: IStorageFile) => {
+    try {
+      const res = await btlApiFetch<{ success: true; downloadUrl: string }>(
+        `/storage/${file.id}/download-url`
+      );
+      window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      toast.error(err instanceof BtlApiError ? err.message : "Download failed.");
+    }
   };
 
   const copyShareLink = (file: IStorageFile) => {
     navigator.clipboard.writeText(file.url);
     setCopiedLink(true);
+    toast.success("Link copied to clipboard");
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
@@ -147,25 +204,27 @@ export default function StoragePage() {
         body: JSON.stringify({ starred: nextStarred }),
       });
     } catch (err) {
-      console.error("Toggle star error:", err);
+      toast.error(err instanceof BtlApiError ? err.message : "Failed to update file.");
       setFiles((prev) =>
         prev.map((f) => (f.id === fileId ? { ...f, starred: !nextStarred } : f))
       );
     }
   };
 
-  const handleDeleteFile = async (fileId: string) => {
+  const handleDeleteFile = async (file: IStorageFile) => {
+    if (!window.confirm(`Delete "${file.name}" permanently?`)) return;
     const previous = files;
-    setFiles((prev) => prev.filter((f) => f.id !== fileId));
-    if (previewFile?.id === fileId) setPreviewFile(null);
+    setFiles((prev) => prev.filter((f) => f.id !== file.id));
+    if (previewFile?.id === file.id) setPreviewFile(null);
     try {
       const data = await btlApiFetch<{ success: true; usage: TStorageUsage }>(
-        `/storage/${fileId}`,
+        `/storage/${file.id}`,
         { method: "DELETE" }
       );
       setUsage(data.usage);
+      toast.success(`Deleted "${file.name}"`);
     } catch (err) {
-      console.error("Delete file error:", err);
+      toast.error(err instanceof BtlApiError ? err.message : "Failed to delete file.");
       setFiles(previous);
     }
   };
@@ -193,7 +252,6 @@ export default function StoragePage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 p-6 rounded-[28px] bg-gradient-to-r from-brand/10 via-muted/40 to-indigo-950/20 border border-border/60 shadow-md">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-brand text-primary-foreground flex items-center justify-center font-black shadow-lg shrink-0">
@@ -203,11 +261,11 @@ export default function StoragePage() {
             <h1 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
               BTL Drive
               <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-brand/20 text-brand border border-brand/30">
-                Cloud Storage Suite
+                Cloudflare R2 Presigned
               </span>
             </h1>
             <p className="text-xs font-medium text-muted-foreground mt-0.5">
-              Secure enterprise file storage, specs repository & asset distribution
+              Tenant-isolated encrypted file storage with direct presigned uploads &amp; downloads
             </p>
           </div>
         </div>
@@ -222,7 +280,7 @@ export default function StoragePage() {
         </button>
       </div>
 
-      {/* Storage Capacity Usage Bar */}
+      {/* Live Storage Usage Bar */}
       <div className="p-5 rounded-[22px] bg-card border border-border/50 shadow-sm space-y-3">
         <div className="flex items-center justify-between text-xs font-bold">
           <div className="flex items-center gap-2 text-foreground">
@@ -230,14 +288,13 @@ export default function StoragePage() {
             <span>Cloud Storage Quota</span>
           </div>
           <span className="text-muted-foreground font-semibold">
-            {(usage.usedBytes / (1024 * 1024)).toFixed(2)} MB / {usage.totalGb} GB Used ({usage.percentage}%)
+            {formatFileSize(usage.usedBytes)} / {usage.totalGb} GB Used ({usage.percentage}%)
           </span>
         </div>
         <div className="w-full h-3 rounded-full bg-muted overflow-hidden flex">
           <div
             className="h-full bg-brand transition-all duration-300"
             style={{ width: `${Math.min(100, Math.max(usage.usedBytes > 0 ? 1 : 0, usage.percentage))}%` }}
-            title={`Used (${usage.percentage}%)`}
           />
         </div>
         <div className="flex items-center gap-4 text-[11px] font-semibold text-muted-foreground pt-1">
@@ -246,9 +303,8 @@ export default function StoragePage() {
         </div>
       </div>
 
-      {/* Filter & View Mode Controls */}
+      {/* Filter & View Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        {/* Type Filter Chips */}
         <div className="flex flex-wrap items-center gap-2">
           {["ALL", "DOCUMENT", "CODE", "IMAGE", "ARCHIVE"].map((type) => (
             <button
@@ -266,7 +322,6 @@ export default function StoragePage() {
           ))}
         </div>
 
-        {/* Search Bar & View Mode Toggle */}
         <div className="flex items-center gap-3">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -275,7 +330,7 @@ export default function StoragePage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search files..."
-              className="pl-9 pr-4 py-2 rounded-xl bg-card border border-border/50 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-brand w-48 sm:w-64"
+              className="pl-9 pr-4 py-2 rounded-xl bg-card border border-border/50 text-xs font-medium text-foreground focus:outline-none focus:border-brand w-48 sm:w-64"
             />
           </div>
 
@@ -286,6 +341,7 @@ export default function StoragePage() {
               className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                 viewMode === "grid" ? "bg-card text-brand shadow-sm" : "text-muted-foreground hover:text-foreground"
               }`}
+              aria-label="Grid view"
             >
               <Grid className="w-4 h-4" />
             </button>
@@ -295,6 +351,7 @@ export default function StoragePage() {
               className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                 viewMode === "table" ? "bg-card text-brand shadow-sm" : "text-muted-foreground hover:text-foreground"
               }`}
+              aria-label="Table view"
             >
               <List className="w-4 h-4" />
             </button>
@@ -302,70 +359,73 @@ export default function StoragePage() {
         </div>
       </div>
 
-      {/* Files Display Section */}
+      {/* Files List */}
       {loading ? (
         <div className="p-12 text-center text-xs font-bold text-muted-foreground animate-pulse">
-          Loading BTL Drive Cloud Storage...
+          Loading BTL Drive...
         </div>
       ) : filteredFiles.length === 0 ? (
         <div className="p-12 rounded-[24px] bg-card border border-border/40 text-center space-y-3">
           <HardDrive className="w-10 h-10 mx-auto text-muted-foreground" />
           <h3 className="text-sm font-bold text-foreground">No files found</h3>
-          <p className="text-xs text-muted-foreground font-medium">Try adjusting your filter or upload a new file.</p>
+          <p className="text-xs text-muted-foreground font-medium">Try adjusting your filter or upload a real file.</p>
         </div>
       ) : viewMode === "grid" ? (
-        /* GRID VIEW */
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {filteredFiles.map((file) => (
             <div
               key={file.id}
-              className="p-5 rounded-[22px] bg-card border border-border/40 hover:border-brand/40 transition-all duration-300 flex flex-col justify-between group shadow-sm"
+              className="p-5 rounded-[22px] bg-card border border-border/40 hover:border-brand/40 transition-all flex flex-col justify-between group shadow-sm"
             >
               <div>
-                {/* Header: Icon, Star, Menu */}
                 <div className="flex items-start justify-between gap-2 mb-4">
-                  <div className="p-3 rounded-2xl bg-muted/60 border border-border/40 group-hover:scale-105 transition-transform">
+                  <div className="p-3 rounded-2xl bg-muted/60 border border-border/40">
                     {getFileIcon(file.type)}
                   </div>
                   <button
                     type="button"
                     onClick={() => toggleStar(file.id)}
                     className="p-1.5 text-muted-foreground hover:text-amber-400 transition-colors cursor-pointer"
+                    aria-label="Toggle star"
                   >
                     <Star className={`w-4 h-4 ${file.starred ? "fill-amber-400 text-amber-400" : ""}`} />
                   </button>
                 </div>
-
-                <h3 className="text-xs font-bold text-foreground truncate group-hover:text-brand transition-colors">
-                  {file.name}
-                </h3>
+                <h3 className="text-xs font-bold text-foreground truncate">{file.name}</h3>
                 <p className="text-[11px] font-semibold text-muted-foreground mt-0.5">{file.category}</p>
               </div>
 
-              {/* Footer: Size, Actions */}
               <div className="pt-4 mt-4 border-t border-border/30 flex items-center justify-between text-[11px] text-muted-foreground font-medium">
                 <span>{file.size}</span>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5">
                   <button
                     type="button"
                     onClick={() => setPreviewFile(file)}
-                    className="p-1.5 rounded-lg hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-muted hover:text-foreground cursor-pointer"
                     aria-label="Preview file"
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
+                    onClick={() => handleDownload(file)}
+                    className="p-1.5 rounded-lg hover:bg-muted hover:text-foreground cursor-pointer"
+                    aria-label="Download file"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShareFile(file)}
-                    className="p-1.5 rounded-lg hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-muted hover:text-foreground cursor-pointer"
                     aria-label="Share file"
                   >
                     <Share2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDeleteFile(file.id)}
-                    className="p-1.5 rounded-lg hover:bg-rose-500/10 hover:text-rose-500 transition-colors cursor-pointer"
+                    onClick={() => handleDeleteFile(file)}
+                    className="p-1.5 rounded-lg hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
                     aria-label="Delete file"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -376,9 +436,8 @@ export default function StoragePage() {
           ))}
         </div>
       ) : (
-        /* TABLE VIEW */
-        <div className="rounded-[22px] bg-card border border-border/40 overflow-hidden shadow-sm">
-          <table className="w-full text-left text-xs font-medium">
+        <div className="rounded-[22px] bg-card border border-border/40 overflow-x-auto shadow-sm">
+          <table className="w-full text-left text-xs font-medium min-w-[640px]">
             <thead className="bg-muted/40 border-b border-border/40 text-muted-foreground font-bold">
               <tr>
                 <th className="p-4">File Name</th>
@@ -400,20 +459,30 @@ export default function StoragePage() {
                   <td className="p-4 text-muted-foreground">{file.owner}</td>
                   <td className="p-4 text-muted-foreground font-mono">{file.size}</td>
                   <td className="p-4 text-muted-foreground">{file.updatedAt}</td>
-                  <td className="p-4 text-right space-x-2">
+                  <td className="p-4 text-right space-x-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(file)}
+                      className="p-1.5 rounded-lg bg-muted/60 hover:bg-muted text-foreground cursor-pointer"
+                      aria-label="Download file"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => setPreviewFile(file)}
-                      className="p-1.5 rounded-lg bg-muted/60 hover:bg-muted text-foreground transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg bg-muted/60 hover:bg-muted text-foreground cursor-pointer"
+                      aria-label="Preview file"
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShareFile(file)}
-                      className="p-1.5 rounded-lg bg-muted/60 hover:bg-muted text-foreground transition-colors cursor-pointer"
+                      onClick={() => handleDeleteFile(file)}
+                      className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 cursor-pointer"
+                      aria-label="Delete file"
                     >
-                      <Share2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -423,7 +492,7 @@ export default function StoragePage() {
         </div>
       )}
 
-      {/* UPLOAD FILE MODAL */}
+      {/* REAL UPLOAD MODAL */}
       {uploadModalOpen && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setUploadModalOpen(false)} />
@@ -432,70 +501,80 @@ export default function StoragePage() {
               <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                 <CloudUpload className="w-5 h-5 text-brand" /> Upload to BTL Drive
               </h3>
-              <button type="button" onClick={() => setUploadModalOpen(false)}>
+              <button type="button" onClick={() => setUploadModalOpen(false)} aria-label="Close modal">
                 <X className="w-5 h-5 text-muted-foreground hover:text-foreground" />
               </button>
             </div>
 
             <form onSubmit={handleUploadSubmit} className="space-y-4">
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const dropped = e.dataTransfer.files?.[0];
+                  if (dropped) setSelectedFile(dropped);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-border/60 hover:border-brand/60 rounded-2xl p-6 text-center space-y-2 bg-muted/20 cursor-pointer transition-colors"
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                />
+                <CloudUpload className="w-8 h-8 mx-auto text-brand" />
+                {selectedFile ? (
+                  <>
+                    <p className="text-xs font-bold text-foreground truncate">{selectedFile.name}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {formatFileSize(selectedFile.size)} · Click to change
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs font-bold text-foreground">Drop a file here, or click to browse</p>
+                    <p className="text-[11px] text-muted-foreground">Direct encrypted upload to Cloudflare R2 (up to 2 GB)</p>
+                  </>
+                )}
+              </div>
+
               <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase mb-1">File Name:</label>
+                <label className="block text-xs font-bold text-muted-foreground uppercase mb-1">Category:</label>
                 <input
                   type="text"
-                  value={uploadFileName}
-                  onChange={(e) => setUploadFileName(e.target.value)}
-                  placeholder="e.g. btl_mobile_architecture.pdf"
-                  required
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  placeholder="General"
                   className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-xs text-foreground focus:outline-none focus:border-brand"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase mb-1">File Type:</label>
-                <select
-                  value={uploadFileType}
-                  onChange={(e) => setUploadFileType(e.target.value as any)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-muted/50 border border-border/50 text-xs text-foreground focus:outline-none focus:border-brand"
-                >
-                  <option value="DOCUMENT">Document (PDF/Doc)</option>
-                  <option value="CODE">Code Specification (TS/SQL)</option>
-                  <option value="IMAGE">Image Asset (PNG/WebP)</option>
-                  <option value="ARCHIVE">Archive (ZIP/TAR)</option>
-                </select>
-              </div>
-
-              {/* Drag Drop Simulator Box */}
-              <div className="border-2 border-dashed border-border/60 rounded-2xl p-6 text-center space-y-2 bg-muted/20">
-                <CloudUpload className="w-8 h-8 mx-auto text-brand" />
-                <p className="text-xs font-bold text-foreground">Drag and drop file here, or browse</p>
-                <p className="text-[11px] text-muted-foreground">Supports files up to 2 GB</p>
               </div>
 
               {isUploading && (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-[11px] font-bold text-brand">
-                    <span>Uploading file...</span>
+                    <span>Uploading to R2...</span>
                     <span>{uploadProgress}%</span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full bg-brand transition-all duration-200" style={{ width: `${uploadProgress}%` }} />
+                    <div className="h-full bg-brand transition-all duration-150" style={{ width: `${uploadProgress}%` }} />
                   </div>
                 </div>
               )}
 
               <button
                 type="submit"
-                disabled={isUploading}
+                disabled={isUploading || !selectedFile}
                 className="w-full py-3 rounded-xl bg-brand text-primary-foreground font-bold text-xs hover:bg-brand/90 transition-all cursor-pointer shadow-md disabled:opacity-50"
               >
-                {isUploading ? "Uploading Chunked File..." : "Start Upload"}
+                {isUploading ? `Uploading (${uploadProgress}%)...` : "Upload File"}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* FILE PREVIEW DRAWER */}
+      {/* PREVIEW DRAWER */}
       {previewFile && (
         <div className="fixed inset-0 z-[99999] flex justify-end p-4">
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPreviewFile(null)} />
@@ -509,37 +588,41 @@ export default function StoragePage() {
                     <p className="text-xs text-muted-foreground">{previewFile.category}</p>
                   </div>
                 </div>
-                <button type="button" onClick={() => setPreviewFile(null)}>
+                <button type="button" onClick={() => setPreviewFile(null)} aria-label="Close preview">
                   <X className="w-5 h-5 text-muted-foreground hover:text-foreground" />
                 </button>
               </div>
-
               <div className="space-y-4">
                 <div className="p-4 rounded-xl bg-muted/40 border border-border/30 space-y-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Preview Snippet:</span>
                   <pre className="p-3 rounded-lg bg-black/60 text-xs font-mono text-emerald-300 overflow-x-auto">
-                    <code>{previewFile.contentSnippet || "// Binary file payload preview"}</code>
+                    <code>{previewFile.contentSnippet || "// Download file to inspect full binary contents"}</code>
                   </pre>
                 </div>
-
                 <div className="grid grid-cols-2 gap-3 text-xs font-medium">
                   <div className="p-3 rounded-xl bg-muted/30 border border-border/30">
-                    <span className="block text-[10px] text-muted-foreground font-bold uppercase">File Size:</span>
+                    <span className="block text-[10px] text-muted-foreground font-bold uppercase">Size</span>
                     <span className="font-bold text-foreground">{previewFile.size}</span>
                   </div>
                   <div className="p-3 rounded-xl bg-muted/30 border border-border/30">
-                    <span className="block text-[10px] text-muted-foreground font-bold uppercase">Owner:</span>
+                    <span className="block text-[10px] text-muted-foreground font-bold uppercase">Owner</span>
                     <span className="font-bold text-foreground">{previewFile.owner}</span>
                   </div>
                 </div>
               </div>
             </div>
-
             <div className="flex items-center gap-3 pt-4 border-t border-border/40">
               <button
                 type="button"
+                onClick={() => handleDownload(previewFile)}
+                className="flex-1 py-3 rounded-xl bg-brand text-primary-foreground font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" /> Download
+              </button>
+              <button
+                type="button"
                 onClick={() => setShareFile(previewFile)}
-                className="flex-1 py-3 rounded-xl bg-brand text-primary-foreground font-bold text-xs flex items-center justify-center gap-2"
+                className="flex-1 py-3 rounded-xl bg-muted text-foreground font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Share2 className="w-4 h-4" /> Share Link
               </button>
@@ -548,7 +631,7 @@ export default function StoragePage() {
         </div>
       )}
 
-      {/* SHARE LINK MODAL */}
+      {/* SHARE MODAL */}
       {shareFile && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShareFile(null)} />
@@ -557,15 +640,10 @@ export default function StoragePage() {
               <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                 <Share2 className="w-4 h-4 text-brand" /> Share File Link
               </h3>
-              <button type="button" onClick={() => setShareFile(null)}>
+              <button type="button" onClick={() => setShareFile(null)} aria-label="Close modal">
                 <X className="w-5 h-5 text-muted-foreground hover:text-foreground" />
               </button>
             </div>
-
-            <p className="text-xs text-muted-foreground font-medium">
-              Anyone with this encrypted BTL link can view <strong className="text-foreground">{shareFile.name}</strong>.
-            </p>
-
             <div className="flex items-center gap-2 p-2 rounded-xl bg-muted/60 border border-border/50">
               <input
                 type="text"
@@ -576,7 +654,7 @@ export default function StoragePage() {
               <button
                 type="button"
                 onClick={() => copyShareLink(shareFile)}
-                className="px-3 py-1.5 rounded-lg bg-brand text-primary-foreground text-xs font-bold shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-brand text-primary-foreground text-xs font-bold shrink-0 cursor-pointer"
               >
                 {copiedLink ? "Copied!" : "Copy"}
               </button>

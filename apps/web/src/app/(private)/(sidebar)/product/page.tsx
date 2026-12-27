@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import {
   Package,
   Plus,
@@ -72,8 +73,9 @@ export default function ProductsPage() {
       setName("");
       setSku("");
       setModalOpen(false);
+      toast.success("Product added");
     } catch (err) {
-      console.error("Create product error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to add product.");
     }
   };
 
@@ -82,8 +84,9 @@ export default function ProductsPage() {
     setProducts((prev) => prev.filter((p) => p.id !== productId));
     try {
       await btlApiFetch(`/products/${productId}`, { method: "DELETE" });
+      toast.success("Product deleted");
     } catch (err) {
-      console.error("Delete product error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to delete product.");
       setProducts(previous);
     }
   };
@@ -100,7 +103,7 @@ export default function ProductsPage() {
       );
       setProducts((prev) => prev.map((p) => (p.id === product.id ? data.product : p)));
     } catch (err) {
-      console.error("Adjust stock error:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to update stock.");
     }
   };
 

@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { aiChatSchema } from "@repo/contracts";
 import { requirePermission } from "../../shared/middleware/auth.middleware.js";
+import { aiRateLimit } from "../../shared/middleware/rate-limit.middleware.js";
 import { validateBody } from "../../shared/middleware/validate.middleware.js";
 import { asyncHandler } from "../../shared/utils/async-handler.js";
 import * as aiController from "./ai.controller.js";
-import { aiRateLimit } from "./ai.middleware.js";
 
 export const aiRouter = Router();
 

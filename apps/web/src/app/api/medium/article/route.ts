@@ -89,6 +89,7 @@ export async function GET(request: Request) {
         Accept: "text/html,application/xhtml+xml",
         "User-Agent": "Mozilla/5.0 (compatible; PortfolioMediumSync/2.0)",
       },
+      redirect: "error",
       signal: controller.signal,
       next: { revalidate: 3600 },
     });

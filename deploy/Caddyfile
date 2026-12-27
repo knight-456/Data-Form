@@ -1,0 +1,26 @@
+# Beyond The Limits (BTL) — Production Reverse Proxy (Docker VPS)
+# Replace {$APP_DOMAIN} with your real domain (e.g. app.beyondthelimits.dev).
+# Caddy automatically provisions and renews HTTPS certificates via Let's Encrypt.
+
+{$APP_DOMAIN:localhost} {
+  encode zstd gzip
+
+  # Same-origin API proxy so HttpOnly SameSite=Lax cookies work with zero CORS friction
+  handle /api/v1/* {
+    reverse_proxy btl-api:3001
+  }
+
+  handle /health* {
+    reverse_proxy btl-api:3001
+  }
+
+  handle {
+    reverse_proxy btl-web:3000
+  }
+
+  header {
+    Strict-Transport-Security "max-age=63072000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+}
